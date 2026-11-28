@@ -1,5 +1,4 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
 import { describe, it } from "node:test"
 import { createForges, RateLimitedError } from "forges"
 import { fake } from "forges/fake"
@@ -253,13 +252,9 @@ describe("public mode", () => {
     assert.equal("skipped" in body, false)
   })
 
-  it("reports its forges version on verb responses, errors included", async () => {
-    const { version } = v.parse(
-      v.object({ version: v.string() }),
-      JSON.parse(readFileSync(new URL(import.meta.resolve("forges/package.json")), "utf8")),
-    )
-    assert.equal((await read("repos.get", [repo])).headers.get("forges-version"), version)
-    assert.equal((await read("users.me", [])).headers.get("forges-version"), version)
+  it("reports its forges wire version on verb responses, errors included", async () => {
+    assert.equal((await read("repos.get", [repo])).headers.get("forges-wire"), "1")
+    assert.equal((await read("users.me", [])).headers.get("forges-wire"), "1")
   })
 
   it("describes the instance for agents in /llms.txt", async () => {

@@ -14,7 +14,7 @@ import { manifest } from "../manifest.ts"
 import { callVerb, routedVerb, withSignal } from "../verbs.ts"
 
 const RATE_LIMITS_HEADER = "forges-rate-limits"
-const VERSION_HEADER = "forges-version"
+const WIRE_HEADER = "forges-wire"
 
 /**
  * Dispatches a provider verb call: `GET ?args=<json array>` for reads and `POST { args }` for
@@ -25,7 +25,7 @@ export function verbRoute(context: Context): EventHandler {
   // Lets clients that never read `GET /_meta` (`proxyProvider()`) check wire compatibility.
   return async (event) => {
     const response = await dispatch(event)
-    response.headers.set(VERSION_HEADER, manifest.forges)
+    response.headers.set(WIRE_HEADER, String(manifest.wire))
     return response
   }
 }

@@ -30,9 +30,9 @@ client ──▶ CDN ──▶ auth middleware ──▶ verb route ──▶ fo
   schemas from `forges/schema`. Drives routing, argument validation, `AbortSignal` injection,
   `GET /_meta`, `/openapi.json`, and `/_docs`.
 - **Client** (`@forges-proxy/client`): `discoverProviders()` fetches `GET /_meta`, verifies that the
-  server's `forges` version is wire-compatible, and constructs local `ForgeProvider` proxies using
-  the verb metadata returned by `/`. `proxyProvider()` constructs a single forge's provider
-  synchronously without fetching `/`, using built-in verb metadata (with options parameter indices
+  server speaks the same `forges` wire format, and constructs local `ForgeProvider` proxies using
+  the verb metadata it returns. `proxyProvider()` constructs a single forge's provider synchronously
+  without fetching `GET /_meta`, using built-in verb metadata (with options parameter indices
   verified against `forges/schema`) and assuming full capability support until
   `refreshCapabilities()` is called.
 
@@ -102,8 +102,8 @@ Wire encoding:
 ### Provider RPC vs. transparent forge HTTP pass-through
 
 **Context**: Running `forges` on both the server and client (`discoverProviders()`) requires both
-sides to use a compatible `forges` version (`GET /_meta` and every verb response report the version,
-and the client warns on a mismatch, or throws with `versionMismatch: "throw"`). An alternative is
+sides to speak the same `forges` wire format (`GET /_meta` and every verb response report it, and
+the client warns on a mismatch, or throws with `versionMismatch: "throw"`). An alternative is
 running `forges` only in the client and making the proxy a transparent, authenticating HTTP
 forwarder for upstream forge APIs.
 
@@ -136,9 +136,35 @@ routing.
 ### No URL version prefix
 
 Routes are mounted at `/:forge/:instance/:verb` without a `/v1` prefix. Because the HTTP surface
-mirrors `forges` directly, its contract is tied to the `forges` package version rather than an
-independent HTTP API version. Auth middleware protects all routes by default except `/` (the landing
-page), `/llms.txt`, `/_docs`, `/openapi.json`, and `POST /webhooks/:forge/:instance`.
+mirrors `forges` directly, its contract is tied to the `forges` wire format rather than an
+independent HTTP API version (see [Wire compatibility](#wire-compatibility)). Auth middleware
+protects all routes by default except `/` (the landing page), `/llms.txt`, `/_docs`,
+`/openapi.json`, and `POST /webhooks/:forge/:instance`.
+
+### Wire compatibility
+
+The client and server must agree on two contracts:
+
+- **The `forges` wire format**: the codec (`forges/wire`) and the verb and model schemas
+  (`forges/schema`). Its version is an integer, reported in `GET /_meta` and the `forges-wire`
+  header, and bumped only on breaking changes. Package versions would be too strict: most `forges`
+  releases add verbs, fields, or providers without breaking existing ones. Until `forges/wire`
+  exports this version, both packages hardcode `1`.
+- **The proxy's own envelope**: URL layout, error body, headers, and cursors. It has no version and
+  only grows. Cursors are opaque to the client, unknown error names fall back to `ForgeApiError`,
+  and new headers and `/_meta` fields are ignored by older clients. A breaking change to the URL
+  layout would get a new path prefix served alongside the old one.
+
+The wire format is additive within a version:
+
+- Outputs may gain fields and enum values (enums stay open, like `ForgeKind`). Removing, renaming,
+  or changing the type of a field is breaking.
+- Inputs may gain optional arguments. A new required argument is breaking.
+- New verbs are not breaking: a client calling one on an older proxy gets a 501
+  `UnsupportedOperationError`. Removing or renaming a verb is breaking.
+- New error classes are not breaking. A new codec tag is.
+
+The client decodes results without validating them, so it already tolerates additive changes.
 
 ### Stateless CDN caching
 

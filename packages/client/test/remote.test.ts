@@ -15,7 +15,6 @@ import { github as githubFactory } from "forges/github"
 import { gitlab as gitlabFactory } from "forges/gitlab"
 import { allFactories } from "../src/all.ts"
 import { discoverProviders, fetchProxyMeta, proxyProvider } from "../src/remote.ts"
-import { FORGES_VERSION } from "../src/version.ts"
 import { serialize } from "../../server/src/wire.ts"
 import { createProxy, env } from "../../server/test/support/proxy.ts"
 import * as v from "valibot"
@@ -86,24 +85,19 @@ describe("discoverProviders", () => {
     assert.equal((await provider.repos.get(repo)).description, "Widgets")
   })
 
-  it("warns once about an incompatible forges version, or throws when asked to", async (t) => {
-    const runs = (version: string) => async (url: string, init?: RequestInit) => {
+  it("warns once about an incompatible wire format, or throws when asked to", async (t) => {
+    const runs = (wire: number) => async (url: string, init?: RequestInit) => {
       const response = await fetch(url, init)
       return new URL(url).pathname === "/_meta"
-        ? Response.json({ ...v.parse(v.looseObject({}), await response.json()), forges: version })
+        ? Response.json({ ...v.parse(v.looseObject({}), await response.json()), wire })
         : response
     }
     const warn = t.mock.method(console, "warn", () => {})
-    const [major, minor] = FORGES_VERSION.split(".")
     const options = { url: "http://proxy.test", secret: "s3cret" }
-    for (const version of [FORGES_VERSION, `${major}.${minor}.99`]) {
-      await discoverProviders({ ...options, fetch: runs(version) })
-    }
+    await discoverProviders({ ...options, fetch: runs(1) })
     assert.equal(warn.mock.callCount(), 0)
-    const next = `${major}.${Number(minor) + 1}.0`
-    const mismatch = new RegExp(
-      `runs forges ${next.replaceAll(".", "\\.")}, but this client was built against`,
-    )
+    const next = 2
+    const mismatch = /speaks forges wire format 2, but this app speaks 1/
     await discoverProviders({ ...options, fetch: runs(next) })
     await discoverProviders({ ...options, fetch: runs(next) })
     assert.equal(warn.mock.callCount(), 1)
@@ -466,20 +460,20 @@ describe("proxyProvider", () => {
     assert.equal(fake.authKind, direct.authKind)
   })
 
-  it("checks the forges version the proxy reports on its responses", async (t) => {
+  it("checks the wire format the proxy reports on its responses", async (t) => {
     const warn = t.mock.method(console, "warn", () => {})
     const newer = async (url: string, init?: RequestInit) => {
       const response = await fetch(url, init)
       const headers = new Headers(response.headers)
-      headers.set("forges-version", "99.0.0")
+      headers.set("forges-wire", "99")
       return new Response(response.body, { status: response.status, headers })
     }
     const options = { url: "http://newer.test", forge: "fake", instance: "fake.test" }
     const fake = proxyProvider({ ...options, fetch: newer })
     await fake.repos.get(repo)
-    assert.match(String(warn.mock.calls[0]?.arguments[0]), /runs forges 99\.0\.0/)
+    assert.match(String(warn.mock.calls[0]?.arguments[0]), /speaks forges wire format 99/)
     const strict = proxyProvider({ ...options, fetch: newer, versionMismatch: "throw" })
-    await assert.rejects(strict.repos.get(repo), /runs forges 99\.0\.0/)
+    await assert.rejects(strict.repos.get(repo), /speaks forges wire format 99/)
   })
 
   it("throws TypeError when instance is omitted for a forge without a default host", () => {

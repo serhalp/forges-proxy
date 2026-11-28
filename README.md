@@ -107,17 +107,17 @@ You must set either `FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
   instances), and links to the API reference, OpenAPI document, metadata, and client.
 - `GET /llms.txt`: the same for agents, in the [llms.txt](https://llmstxt.org) format, with an
   example call.
-- `GET /_meta`: returns the access mode, `forges` version, configured providers and their
-  capabilities (refreshed once per server instance), and routed verbs with their options parameter
-  index.
+- `GET /_meta`: returns the access mode, `forges` version and wire format, configured providers and
+  their capabilities (refreshed once per server instance), and routed verbs with their options
+  parameter index.
 - `GET /_docs`: interactive Scalar API reference built from `GET /openapi.json` (OpenAPI 3.1).
 - `GET /_status`: latest rate-limit budgets observed by the responding server instance. Uncached
   verb responses also include this data in the `forges-rate-limits` header.
 - `GET /:forge/:instance/:verb?args=<json array>`: calls a read verb (e.g. `repos.get`,
   `threads.list`).
 - `POST /:forge/:instance/:verb` with `{ "args": [...] }`: calls a write verb.
-- Every verb response carries the server's `forges` version in `forges-version`, so clients can
-  check wire compatibility without reading `GET /_meta`.
+- Every verb response carries the `forges` wire format version in `forges-wire`, so clients can
+  check compatibility without reading `GET /_meta`.
 - `GET /:forge/:instance/sources.stream`: streams live events from `provider.sources.stream()`
   (currently Tangled only) as
   [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). Each

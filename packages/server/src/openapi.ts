@@ -88,6 +88,7 @@ export function openApi(
       title: "forges-proxy",
       version: serverPackage.version,
       "x-forges-version": manifest.forges,
+      "x-forges-wire": manifest.wire,
       description: intro(mode),
     },
     ...(mode === "private"

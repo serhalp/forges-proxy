@@ -7,6 +7,8 @@ export type { Schema, VerbSignature }
 export interface Manifest {
   /** Version of `forges` providing the verb signatures and schemas. */
   forges: string
+  /** Version of the `forges` wire format (codec and schemas). Bumped only on breaking changes. */
+  wire: number
   verbs: Record<string, VerbSignature>
   /** Model JSON Schemas referenced via `#/components/schemas/<Type>`. */
   schemas: Record<string, Schema>
@@ -24,6 +26,8 @@ const NON_ROUTABLE = new Set([
 
 export const manifest: Manifest = {
   forges: forgesPackage.version,
+  // Until `forges/wire` exports its own.
+  wire: 1,
   verbs: Object.fromEntries(Object.entries(verbs).filter(([name]) => !NON_ROUTABLE.has(name))),
   schemas: models,
 }

@@ -21,7 +21,6 @@ import * as web from "forges/web"
 import type { ForgeWeb } from "forges/web"
 import { decode, encode } from "forges/wire"
 import * as v from "valibot"
-import { compatible, FORGES_VERSION } from "./version.ts"
 import { ERRORS } from "./errors.ts"
 import { OPTIONS_AT } from "./options.ts"
 
@@ -35,7 +34,7 @@ export interface ProxyOptions {
   /** Request timeout in milliseconds (SSE streams are exempt). @default 30000 */
   timeout?: number
   /**
-   * What to do when the proxy runs a `forges` with another wire format: warn once, or throw.
+   * What to do when the proxy speaks another `forges` wire format: warn once, or throw.
    * Warning keeps browsers on an old bundle working while the proxy upgrades. @default "warn"
    */
   versionMismatch?: "warn" | "throw"
@@ -62,6 +61,7 @@ const isObject = (value: unknown): value is object => typeof value === "object" 
 
 const Meta: v.GenericSchema<unknown, ProxyMeta> = v.object({
   forges: v.optional(v.string()),
+  wire: v.optional(v.number()),
   providers: v.array(
     v.object({
       forge: v.string(),
@@ -76,11 +76,13 @@ const Meta: v.GenericSchema<unknown, ProxyMeta> = v.object({
   ),
 })
 /**
- * What a proxy serves: its `forges` version, providers and their capabilities, and routed verbs.
+ * What a proxy serves: its `forges` version and wire format, providers and their capabilities, and routed verbs.
  * Serializable.
  */
 export interface ProxyMeta {
   forges?: string
+  /** Version of the `forges` wire format the proxy speaks. */
+  wire?: number
   providers: Array<{
     forge: string
     instance: string
@@ -93,7 +95,9 @@ export interface ProxyMeta {
 }
 
 const RATE_LIMITS_HEADER = "forges-rate-limits"
-const VERSION_HEADER = "forges-version"
+const WIRE_HEADER = "forges-wire"
+// Until `forges/wire` exports its own.
+const WIRE_VERSION = 1
 const RateLimits = v.array(v.custom<RateLimit>(isObject))
 
 const ErrorBody = v.object({
@@ -125,7 +129,7 @@ export async function fetchProxyMeta(options: ProxyOptions): Promise<ProxyMeta> 
  */
 export async function discoverProviders(options: DiscoverOptions): Promise<ForgeProvider[]> {
   const meta = options.meta ?? (await fetchProxyMeta(options))
-  checkVersion(meta.forges, options)
+  checkVersion(meta.wire, options)
   const verbs = new Map(meta.verbs.map(({ name, ...verb }) => [name, verb]))
   const transport = transportFor(options)
   return meta.providers.map((info) =>
@@ -224,16 +228,16 @@ function webFor(info: {
 
 const warned = new Set<string>()
 
-/** Warns once per proxy and version, or throws, when the proxy's `forges` has another wire format. */
-function checkVersion(version: string | null | undefined, options: ProxyOptions): void {
-  if (!version || compatible(version, FORGES_VERSION)) {
+/** Warns once per proxy and version, or throws, when the proxy speaks another `forges` wire format. */
+function checkVersion(wire: number | undefined, options: ProxyOptions): void {
+  if (wire === undefined || wire === WIRE_VERSION) {
     return
   }
-  const message = `forges-proxy: ${options.url} runs forges ${version}, but this client was built against ${FORGES_VERSION}. Update both to the same wire format.`
+  const message = `forges-proxy: ${options.url} speaks forges wire format ${wire}, but this app speaks ${WIRE_VERSION}. Update whichever is older.`
   if (options.versionMismatch === "throw") {
     throw new Error(message)
   }
-  const key = `${options.url} ${version}`
+  const key = `${options.url} ${wire}`
   if (!warned.has(key)) {
     warned.add(key)
     console.warn(message)
@@ -308,7 +312,7 @@ function remoteProvider(
       throw await toError(response, origin)
     }
     const meta = v.parse(Meta, await response.json())
-    checkVersion(meta.forges, options.proxy)
+    checkVersion(meta.wire, options.proxy)
     const own = meta.providers.find((entry) => entry.forge === forge && entry.instance === instance)
     if (!own) {
       throw new UnknownForgeError(
@@ -349,7 +353,7 @@ function remoteProvider(
     remember(response)
     if (!versionChecked) {
       versionChecked = true
-      checkVersion(response.headers.get(VERSION_HEADER), options.proxy)
+      checkVersion(Number(response.headers.get(WIRE_HEADER)) || undefined, options.proxy)
     }
     if (!response.ok) {
       throw await toError(response, origin)

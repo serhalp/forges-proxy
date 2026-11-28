@@ -40,6 +40,7 @@ export function metaRoute(context: Context): EventHandler {
     const body = {
       mode,
       forges: manifest.forges,
+      wire: manifest.wire,
       providers: providers.map((provider, index) => ({
         forge: provider.forge,
         instance: provider.instance,
