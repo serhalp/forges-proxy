@@ -8,6 +8,7 @@ import { cachedResponse } from "../response.ts"
 import { isRouted } from "../verbs.ts"
 
 const RETRY_MS = 5 * 60_000
+const TIMEOUT_MS = 3000
 
 /**
  * Returns the proxy's `forges` version, configured providers and their capabilities, and routed
@@ -15,7 +16,8 @@ const RETRY_MS = 5 * 60_000
  */
 export function metaRoute(context: Context): EventHandler {
   // `refreshCapabilities()` queries the upstream forge on every call, so cache the result per
-  // provider instance. If the request fails, fall back to static capabilities and retry after `RETRY_MS`.
+  // provider instance. If the request fails or takes longer than `TIMEOUT_MS`, fall back to static
+  // capabilities and retry after `RETRY_MS`.
   const refreshed = new WeakMap<
     ForgeProvider,
     { at: number; capabilities: Promise<ForgeCapabilities> }
@@ -25,7 +27,7 @@ export function metaRoute(context: Context): EventHandler {
     if (cached && (cached.at === Infinity || Date.now() - cached.at < RETRY_MS)) {
       return cached.capabilities
     }
-    const entry = { at: Infinity, capabilities: provider.refreshCapabilities() }
+    const entry = { at: Infinity, capabilities: withTimeout(provider.refreshCapabilities()) }
     entry.capabilities = entry.capabilities.catch(() => {
       entry.at = Date.now()
       return provider.capabilities
@@ -84,4 +86,17 @@ function skippedProviders(
   return providersFromEnv(context.env).flatMap((entry) =>
     entry.skipped ? [{ forge: entry.forge, suffix: entry.suffix, reason: entry.skipped }] : [],
   )
+}
+
+// `refreshCapabilities()` takes no signal, so this stops waiting rather than cancelling the request.
+async function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Timed out")), TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([promise, timeout])
+  } finally {
+    clearTimeout(timer)
+  }
 }

@@ -9,9 +9,6 @@ project is experimental and may eventually move into the `forges` monorepo.
   `externalId` emit two tags, so pages with 26+ such repos exceed the cap and keep only the instance
   tag, which webhooks never purge. Count repos, align the limit with CDN header limits, and either
   drop the instance tag or support purging it.
-- **`GET /_meta` can hang on an unreachable forge**: `provider.refreshCapabilities()` blocks it (and
-  so `discoverProviders()`) for up to `forges`'s 30s timeout on each cold server instance. Add a
-  short timeout and fall back to static capabilities.
 - **Upstream URLs leak through error messages**: the error body omits `url`, but `ForgeError`
   messages (e.g. `NotFoundError`) often include it.
 

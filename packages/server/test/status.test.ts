@@ -113,4 +113,14 @@ describe("GET /_meta", () => {
     })
     assert.equal((await readerOf(provider)()).sources.stream, provider.capabilities.sources.stream)
   })
+
+  it("falls back to static capabilities when refreshCapabilities() hangs", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] })
+    const provider = fake()
+    t.mock.method(provider, "refreshCapabilities", () => new Promise(() => {}))
+    const capabilities = readerOf(provider)()
+    await new Promise(setImmediate)
+    t.mock.timers.tick(3000)
+    assert.equal((await capabilities).sources.stream, provider.capabilities.sources.stream)
+  })
 })
