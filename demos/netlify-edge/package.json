@@ -8,6 +8,6 @@
   "dependencies": {
     "@forges-proxy/server": "^0.1.0-alpha.0",
     "@netlify/edge-functions": "4.0.4",
-    "evlog": "2.35.1"
+    "evlog": "2.41.0"
   }
 }
