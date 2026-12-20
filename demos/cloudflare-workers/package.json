@@ -13,7 +13,7 @@
     "evlog": "2.35.1"
   },
   "devDependencies": {
-    "cf": "1.0.0-beta.28",
+    "cf": "1.0.0",
     "wrangler": "4.158.0"
   }
 }
