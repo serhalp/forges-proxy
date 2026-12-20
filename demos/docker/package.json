@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@forges-proxy/server": "^0.1.0-alpha.0",
-    "evlog": "2.35.1",
+    "evlog": "2.41.0",
     "srvx": "1.0.8"
   }
 }
