@@ -65,7 +65,7 @@
   },
   "devDependencies": {
     "forges": "0.4.1",
-    "tsdown": "0.23.7"
+    "tsdown": "0.23.12"
   },
   "peerDependencies": {
     "forges": "~0.4.1"
