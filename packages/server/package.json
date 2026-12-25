@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "srvx": "1.0.8",
-    "tsdown": "0.23.7",
+    "tsdown": "0.23.12",
     "valibot": "1.5.0"
   },
   "engines": {
