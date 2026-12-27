@@ -3,9 +3,9 @@ import { UnknownForgeError, UnsupportedOperationError } from "forges"
 import { encode } from "forges/wire"
 import type { EventHandler } from "h3"
 import { getRouterParams } from "h3"
-import { accessMode } from "../access.ts"
 import { readArgs } from "../args.ts"
 import type { Context } from "../context.ts"
+import { forgesFor, modeFor, refusal } from "../context.ts"
 import { signPage, signsCursors, unsignedCursor } from "../cursors.ts"
 import { errorResponse, proxyError } from "../errors.ts"
 import { isCacheable, resultResponse } from "../response.ts"
@@ -33,8 +33,9 @@ export function verbRoute(context: Context): EventHandler {
 function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => Promise<Response> {
   return async (event) => {
     const { forge, instance, verb: name } = getRouterParams(event, { decode: true })
-    const mode = accessMode(context.env)
-    const verb = routedVerb(name, mode)
+    const mode = modeFor(context)
+    const session = context.sessions.get(event.req)
+    const verb = routedVerb(name, mode, !!context.authenticate)
     if (!verb) {
       // Known `forges` verbs that are disabled in the current access mode return 501 `UnsupportedOperationError`.
       return Object.hasOwn(manifest.verbs, name)
@@ -48,7 +49,7 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
     if (event.req.method !== allowed) {
       return proxyError(405, `Use ${allowed} for ${name}`, { allow: allowed })
     }
-    const provider = context.forges().for({ forge, instance })
+    const provider = forgesFor(context, event.req).for({ forge, instance })
     if (!provider) {
       return errorResponse(
         new UnknownForgeError(`No provider is configured for ${forge} on ${instance}`, {
@@ -62,8 +63,13 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
     if ("problem" in read) {
       return proxyError(400, read.problem)
     }
-    const scope = `${forge}:${instance}`
-    const key = signsCursors(mode, provider) ? await context.cursorKey() : undefined
+    const call = { forge, instance, verb: name, write: verb.write, args: read.args }
+    const refused = await refusal(session, call)
+    if (refused) {
+      return proxyError(403, refused)
+    }
+    const scope = `${forge}:${instance}${session ? `:${name}:${session.caller}` : ""}`
+    const key = session || signsCursors(mode, provider) ? await context.cursorKey() : undefined
     const unsigned = key && (await unsignedCursor(verb, read.args, key, scope))
     if (unsigned) {
       return proxyError(400, unsigned)

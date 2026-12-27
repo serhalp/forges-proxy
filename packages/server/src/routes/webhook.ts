@@ -44,7 +44,7 @@ export function webhookRoute(context: Context): EventHandler {
 /** Purges `tags` and returns those purged, or `undefined` if the purge failed. */
 async function purge(context: Context, tags: string[]): Promise<string[] | undefined> {
   // Private instances' responses are never cached.
-  if (!context.purge || !tags.length || context.env.FORGES_PROXY_SECRET) {
+  if (!context.purge || !tags.length || context.authenticate || context.env.FORGES_PROXY_SECRET) {
     return []
   }
   try {

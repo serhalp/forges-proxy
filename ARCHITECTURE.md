@@ -1,15 +1,17 @@
 # Architecture
 
-`forges-proxy` is a single-tenant HTTP service that exposes `forges` providers over HTTP. Provider
-credentials and access mode are configured via environment variables, platform-specific hooks are
-passed to `createServer()`, and public read responses are cached by the CDN in front of the proxy.
+`forges-proxy` is an HTTP service that exposes `forges` providers over HTTP. By default it is
+single-tenant: provider credentials and access mode are configured via environment variables. An
+`authenticate` hook can serve each caller with their own credentials instead. Platform-specific
+hooks are passed to `createServer()`, and public read responses are cached by the CDN in front of
+the proxy.
 
 ## Request path
 
 ```
 client ──▶ CDN ──▶ auth middleware ──▶ verb route ──▶ forges provider ──▶ forge API
-           (tags,    (secret, or       (validate,
-            ETag)     public mode)      call, tag)
+           (tags,    (secret, public   (validate,
+            ETag)     mode, or hook)    call, tag)
 ```
 
 - **CDN**: Public reads return `CDN-Cache-Control` (60s fresh, 10m stale-while-revalidate), a weak
@@ -57,13 +59,15 @@ calls, Fetchable entrypoints made Nitro platform presets redundant, and bundling
 have pinned `forges`. Both `@forges-proxy/server` and `@forges-proxy/client` use `forges/wire` for
 date and byte serialization.
 
-### Single-tenant credentials from environment variables
+### Single-tenant credentials from environment variables by default
 
 Forge credentials are loaded from `FORGES_*` environment variables via `providersFromEnv()`; callers
-never pass forge tokens to the proxy. Setting `anonymousForges: true` enables any unconfigured forge
-that supports anonymous reads at its default host by probing `FORGES_<KIND>_ENABLED=1`. Tangled is
-excluded from anonymous defaults because its reads fetch hosts specified in caller arguments
-(`did:web:`), which would allow SSRF without an egress allowlist.
+never pass forge tokens to the proxy, unless an
+[`authenticate` hook](#per-caller-credentials-through-a-hook) accepts them. Setting
+`anonymousForges: true` enables any unconfigured forge that supports anonymous reads at its default
+host by probing `FORGES_<KIND>_ENABLED=1`. Tangled is excluded from anonymous defaults because its
+reads fetch hosts specified in caller arguments (`did:web:`), which would allow SSRF without an
+egress allowlist.
 
 Access is controlled by setting either `FORGES_PROXY_SECRET` (private mode, with optional
 `FORGES_PROXY_PREVIOUS_SECRET` for zero-downtime key rotation) or `FORGES_PROXY_PUBLIC=1` (public
@@ -77,6 +81,26 @@ on outgoing listing pages and rejects unsigned `nextUrl` values on incoming requ
 keyed via HKDF from the configured `FORGES_*` credentials so all serverless instances derive the
 same key). This prevents callers from supplying an arbitrary forge API path in `nextUrl` and reading
 it with the proxy's token.
+
+### Per-caller credentials through a hook
+
+`createServer({ authenticate })` replaces both access modes. The hook maps a request to a `Session`:
+a caller ID, a `Forges` registry, and an optional `allow` check. It's a function rather than
+built-in schemes because API keys, CI identity tokens, OAuth sessions, and forwarded forge tokens
+each need their own verification and storage, which the deployment already has.
+
+- **No fallback**: without a session the answer is `401`. `forgesFor()` throws if a route has no
+  session, so a routing mistake can't reach the operator's credentials. Those only verify webhooks,
+  which have no caller.
+- **`allow` fails closed**: only `true` lets a call through. It can be async, so a rule can ask a
+  forge or a database first, and answer with a reason, so the caller learns why.
+- **Private responses**: a CDN answers before the hook runs, so nothing is cached or purged.
+- **Bound cursors**: every `cursor.nextUrl` is signed for its caller and verb, because a URL that
+  one caller may read isn't necessarily one that another may. `env` might hold no secret to derive
+  the key from, so it comes from `FORGES_PROXY_CURSOR_SECRET`, or random bytes without it.
+- **No `installations.*`**: a GitHub App's provider answers these for all of its customers.
+- **Nothing about the operator**: `/_meta` omits `skipped`, and `/openapi.json` lists no forges.
+- **Logs** carry the caller ID, never headers or tokens.
 
 ### RPC over `ForgeProvider` methods instead of custom REST routes
 

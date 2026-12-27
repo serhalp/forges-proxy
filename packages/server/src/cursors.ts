@@ -13,16 +13,13 @@ export function signsCursors(mode: AccessMode, provider: ForgeProvider): boolean
 }
 
 /**
- * Derives an HMAC signing key via HKDF from the configured `FORGES_*` credential env vars so all
- * serverless instances share the same key without extra configuration. Falls back to random bytes
- * when providers were passed programmatically without env vars.
+ * Derives an HMAC signing key via HKDF from `FORGES_PROXY_CURSOR_SECRET`, or from the configured
+ * `FORGES_*` credential env vars so all serverless instances share the same key without extra
+ * configuration. Falls back to random bytes, which other instances don't share.
  */
-export async function cursorKey(env: Env): Promise<CryptoKey> {
-  const material = Object.entries(env)
-    .filter(([name]) => name.startsWith("FORGES_") && !name.startsWith("FORGES_PROXY_"))
-    .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([name, value]) => `${name}=${value ?? ""}`)
-    .join("\n")
+export async function cursorKey(env: Env, perCaller = false): Promise<CryptoKey> {
+  // With per-caller credentials, `env` may hold no secret to derive a key from.
+  const material = env.FORGES_PROXY_CURSOR_SECRET || (perCaller ? "" : fromCredentials(env))
   const secret = material
     ? new TextEncoder().encode(material)
     : crypto.getRandomValues(new Uint8Array(32))
@@ -41,7 +38,15 @@ export async function cursorKey(env: Env): Promise<CryptoKey> {
   )
 }
 
-/** Attaches an HMAC signature to `page.cursor.nextUrl` scoped to `scope` (`<forge>:<instance>`). */
+function fromCredentials(env: Env): string {
+  return Object.entries(env)
+    .filter(([name]) => name.startsWith("FORGES_") && !name.startsWith("FORGES_PROXY_"))
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([name, value]) => `${name}=${value ?? ""}`)
+    .join("\n")
+}
+
+/** Attaches an HMAC signature to `page.cursor.nextUrl` scoped to `scope` (`<forge>:<instance>`, plus any verb and caller). */
 export async function signPage(page: unknown, key: CryptoKey, scope: string): Promise<unknown> {
   const cursor = cursorOf(page)
   if (!isObject(page) || typeof cursor?.nextUrl !== "string") {

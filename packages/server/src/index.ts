@@ -4,7 +4,15 @@ import { H3, handleCors } from "h3"
 import { auth } from "./auth.ts"
 import { cursorKey as signingKey } from "./cursors.ts"
 import { proxyError } from "./errors.ts"
-import type { CdnHeaders, Env, HandleEvents, Logger, Purge } from "./context.ts"
+import type {
+  Authenticate,
+  CdnHeaders,
+  Env,
+  HandleEvents,
+  Logger,
+  Purge,
+  Session,
+} from "./context.ts"
 import { providers } from "./providers.ts"
 import { standardCdnHeaders } from "./response.ts"
 import { docsRoute } from "./routes/docs.ts"
@@ -17,7 +25,17 @@ import { streamRoute } from "./routes/stream.ts"
 import { verbRoute } from "./routes/verb.ts"
 import { webhookRoute } from "./routes/webhook.ts"
 
-export type { CdnHeaders, Env, HandleEvents, Logger, Purge } from "./context.ts"
+export type {
+  Allowed,
+  Authenticate,
+  Call,
+  CdnHeaders,
+  Env,
+  HandleEvents,
+  Logger,
+  Purge,
+  Session,
+} from "./context.ts"
 export { standardCdnHeaders } from "./response.ts"
 
 export interface ServerOptions {
@@ -33,6 +51,11 @@ export interface ServerOptions {
   anonymousForges?: boolean
   /** Custom `Forges` registry to serve instead of building providers from `env`. */
   forges?: Forges
+  /**
+   * Replaces `FORGES_PROXY_SECRET` and `FORGES_PROXY_PUBLIC`: maps each request to a caller and the
+   * `Forges` registry to serve them. `env` and `forges` then only serve webhooks.
+   */
+  authenticate?: Authenticate
   /** Custom `fetch` implementation passed to providers (e.g. for upstream caching). @default fetch */
   fetch?: FetchLike
   /**
@@ -56,7 +79,7 @@ export interface Server {
   fetch: (request: Request) => Promise<Response>
 }
 
-// Auth uses the `Authorization` header (never cookies), so `*` cannot carry ambient browser credentials.
+// The proxy secret is a header, never a cookie, so `*` cannot carry ambient browser credentials.
 const CORS = { origin: "*", methods: ["GET", "POST"], maxAge: "86400" } as const
 
 // Hosting platforms already log incoming requests, so only emit per-request logs when the caller passes a logger.
@@ -68,15 +91,24 @@ export function createServer(options: ServerOptions = {}): Server {
   let forges = options.forges
   let cursorKey: Promise<CryptoKey> | undefined
   const logger = options.logger ?? errorsOnly
+  const sessions = new WeakMap<Request, Session>()
+  if (options.authenticate && !env.FORGES_PROXY_CURSOR_SECRET) {
+    logger.error({
+      message:
+        "FORGES_PROXY_CURSOR_SECRET is not set, so pagination cursors only work on the server instance that issued them",
+    })
+  }
   const context = {
     env,
+    authenticate: options.authenticate,
+    sessions,
     forges: () =>
       (forges ??= providers(env, {
         fetch: options.fetch ?? withUserAgent,
         anonymous: options.anonymousForges ?? false,
         logger,
       })),
-    cursorKey: () => (cursorKey ??= signingKey(env)),
+    cursorKey: () => (cursorKey ??= signingKey(env, !!options.authenticate)),
     purge: options.purge,
     handleEvents: options.handleEvents,
     cdnHeaders: options.cdnHeaders ?? standardCdnHeaders,
@@ -93,6 +125,7 @@ export function createServer(options: ServerOptions = {}): Server {
         method: event.req.method,
         path: event.url.pathname,
         status: response.status,
+        ...callerOf(sessions.get(event.req)),
         durationMs: Math.round(performance.now() - (started.get(event) ?? performance.now())),
       }),
     // h3 errors bypass route middleware, so attach `Access-Control-Allow-Origin` explicitly for browser callers.
@@ -129,6 +162,10 @@ const withUserAgent: typeof fetch = (input, init) => {
     headers.set("user-agent", "forges-proxy")
   }
   return fetch(input, { ...init, headers })
+}
+
+function callerOf(session: Session | undefined): { caller?: string } {
+  return session ? { caller: session.caller } : {}
 }
 
 let server: Server | undefined
