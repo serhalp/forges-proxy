@@ -20,21 +20,21 @@ const check = async (name: string, fn: () => Promise<void>) => {
   console.log(`ok  ${name}`)
 }
 
-await check("index", async () => {
+await check("metadata", async () => {
   const response = await fetch(
-    base,
+    new URL("_meta", base),
     secret ? { headers: { authorization: `Bearer ${secret}` } } : {},
   )
   assert.equal(response.status, 200)
-  const index = v.parse(
+  const meta = v.parse(
     v.object({ forges: v.string(), providers: v.array(v.unknown()) }),
     await response.json(),
   )
-  assert.match(index.forges, /^\d+\.\d+\.\d+/)
-  assert.ok(index.providers.length > 0)
+  assert.match(meta.forges, /^\d+\.\d+\.\d+/)
+  assert.ok(meta.providers.length > 0)
 })
 await check("docs and OpenAPI", async () => {
-  const docs = await fetch(new URL("docs", base))
+  const docs = await fetch(new URL("_docs", base))
   assert.equal(docs.status, 200)
   assert.match(await docs.text(), /data-url="openapi.json"/)
   const openapi = v.parse(
