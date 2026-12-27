@@ -288,6 +288,34 @@ describe("public mode", () => {
   })
 })
 
+describe("x-content-type-options", () => {
+  env({ FORGES_PROXY_PUBLIC: "1" })
+
+  it("is nosniff on every response", async () => {
+    const etag = (await read("repos.get", [repo])).headers.get("etag")!
+    const responses = [
+      await read("repos.get", [repo]),
+      await read("repos.get", [repo], { "if-none-match": etag }),
+      await read("releases.latest", [repo]),
+      await read("repos.nope", [repo]),
+      await call("/nope/nope/nope/nope"),
+      await call("/"),
+      await call("/_docs"),
+      await call("/_status"),
+      await call("/webhooks/fake/fake.test", { method: "POST" }),
+      await call("/_meta", {
+        method: "OPTIONS",
+        headers: { origin: "https://app.test", "access-control-request-method": "GET" },
+      }),
+    ]
+    for (const response of responses) {
+      assert.equal(response.headers.get("x-content-type-options"), "nosniff", response.url)
+    }
+    const statuses = responses.map((response) => response.status)
+    assert.deepEqual(statuses, [200, 304, 204, 404, 404, 200, 200, 200, 401, 204])
+  })
+})
+
 describe("dispatch", () => {
   env({ FORGES_PROXY_SECRET: "s3cret" })
   const authorization = { authorization: "Bearer s3cret" }

@@ -112,7 +112,14 @@ export function createServer(options: ServerOptions = {}): Server {
     .post("/webhooks/:forge/:instance", webhookRoute(context))
     .get("/:forge/:instance/sources.stream", streamRoute(context))
     .all("/:forge/:instance/:verb", verbRoute(context))
-  return { fetch: async (request) => app.fetch(request) }
+  return {
+    fetch: async (request) => {
+      const response = await app.fetch(request)
+      // Bodies carry forge content, which a browser must not sniff into a script or page.
+      response.headers.set("x-content-type-options", "nosniff")
+      return response
+    },
+  }
 }
 
 /**
