@@ -7,7 +7,7 @@ import { accessMode } from "../access.ts"
 import { readArgs } from "../args.ts"
 import type { Context } from "../context.ts"
 import { signPage, signsCursors, unsignedCursor } from "../cursors.ts"
-import { errorResponse, proxyError } from "../errors.ts"
+import { abortedResponse, errorResponse, proxyError } from "../errors.ts"
 import { isCacheable, resultResponse } from "../response.ts"
 import { responseTags } from "../tags.ts"
 import { manifest } from "../manifest.ts"
@@ -76,6 +76,9 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
         result = await signPage(result, key, scope)
       }
     } catch (error) {
+      if (event.req.signal.aborted) {
+        return abortedResponse()
+      }
       return withRateLimits(errorResponse(error, context.logger), provider)
     }
     const tags = responseTags(

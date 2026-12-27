@@ -39,6 +39,7 @@ export function streamRoute(context: Context): EventHandler {
           await stream.push({ id: item.cursor, data: serialize(item.event, { raw: false }) })
         }
       } catch (error) {
+        if (closed.signal.aborted) return
         await stream.push({
           event: "error",
           data: await errorResponse(error, context.logger).text(),

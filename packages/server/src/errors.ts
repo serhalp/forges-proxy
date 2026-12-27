@@ -50,6 +50,11 @@ export function errorResponse(error: unknown, logger: Logger): Response {
   )
 }
 
+/** Answers a request whose caller is gone. Only logs see it; 499 is nginx's status for this. */
+export function abortedResponse(): Response {
+  return proxyError(499, "The caller closed the request")
+}
+
 /** Formats a proxy-level error response using the same `{ error: { name, message } }` envelope as `ForgeError`. */
 export function proxyError(
   status: number,
