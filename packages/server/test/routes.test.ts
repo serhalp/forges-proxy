@@ -288,6 +288,34 @@ describe("public mode", () => {
   })
 })
 
+describe("cacheable listings", () => {
+  env({ FORGES_PROXY_PUBLIC: "1" })
+
+  it("omit the rate-limit budget, so an unchanged listing keeps its ETag", async (t) => {
+    t.after(() => factory.setRateLimit(undefined))
+    const etags = []
+    for (const limit of [10, 20]) {
+      factory.setRateLimit({ limit })
+      const response = await read("threads.list", [repo])
+      etags.push(response.headers.get("etag"))
+      assert.equal("rateLimit" in v.parse(v.looseObject({}), await response.json()), false)
+    }
+    assert.ok(etags[0])
+    assert.equal(etags[0], etags[1])
+  })
+})
+
+describe("private listings", () => {
+  env({ FORGES_PROXY_SECRET: "s" })
+
+  it("keep the rate-limit budget", async (t) => {
+    t.after(() => factory.setRateLimit(undefined))
+    factory.setRateLimit({ limit: 10 })
+    const response = await read("threads.list", [repo], { authorization: "Bearer s" })
+    assert.ok("rateLimit" in v.parse(v.looseObject({}), await response.json()))
+  })
+})
+
 describe("dispatch", () => {
   env({ FORGES_PROXY_SECRET: "s3cret" })
   const authorization = { authorization: "Bearer s3cret" }
