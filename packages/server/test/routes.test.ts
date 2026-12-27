@@ -3,6 +3,8 @@ import { describe, it } from "node:test"
 import { createForges, RateLimitedError } from "forges"
 import { fake } from "forges/fake"
 import { encode } from "forges/wire"
+import { createServer } from "../src/index.ts"
+import { manifest } from "../src/manifest.ts"
 import { createProxy, env } from "./support/proxy.ts"
 import * as v from "valibot"
 
@@ -448,5 +450,114 @@ describe("dispatch", () => {
     assert.equal(response.status, 429)
     assert.ok(response.headers.get("retry-after"))
     assert.equal((await errorOf(response)).name, "RateLimitedError")
+  })
+})
+
+describe("unknown argument keys", () => {
+  env({ FORGES_PROXY_SECRET: "s3cret" })
+  const authorization = { authorization: "Bearer s3cret" }
+  const provider = fake({
+    seed: {
+      repos: [{ repo: "acme/widgets" }],
+      threads: [{ repo: "acme/widgets", kind: "pull_request", title: "Change" }],
+    },
+  })
+  const proxy = createServer({ forges: createForges([provider]) })
+  const pull = { ...issue, kind: "pull_request" as const }
+  const post = (name: string, args: unknown[]) =>
+    proxy.fetch(
+      new Request(`http://proxy.test/fake/fake.test/${name}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...authorization },
+        body: JSON.stringify({ args }),
+      }),
+    )
+  const get = (name: string, args: unknown[]) =>
+    proxy.fetch(
+      new Request(
+        `http://proxy.test/fake/fake.test/${name}?args=${encodeURIComponent(JSON.stringify(args))}`,
+        { headers: authorization },
+      ),
+    )
+
+  it("rejects a misspelled option on a write without making it", async () => {
+    const response = await post("threads.merge", [
+      pull,
+      { method: "merge", expectedSha: "0".repeat(40) },
+    ])
+    assert.equal(response.status, 400)
+    assert.equal(
+      (await errorOf(response)).message,
+      'args/1: unknown key "expectedSha". Did you mean "sha"?',
+    )
+    assert.equal((await provider.threads.get(pull)).state, "open")
+  })
+
+  it("rejects an unknown key in every write verb's options", async () => {
+    const writes = Object.entries(manifest.verbs).filter(([, verb]) => verb.write)
+    assert.ok(writes.length > 50)
+    for (const [name, verb] of writes) {
+      const at = verb.params.findIndex((param) => param.options)
+      const args = verb.params.map((_, index) => (index === at ? { madeUpKey: 1 } : null))
+      const response = await post(name, args)
+      assert.equal(response.status, 400, name)
+      assert.match((await errorOf(response)).message, new RegExp(`^args/${at}: unknown key`), name)
+    }
+  })
+
+  it("rejects unknown keys in input models, including nested ones", async () => {
+    for (const [name, args, message] of [
+      [
+        "threads.create",
+        [repo, { kind: "issue", titel: "Bug" }],
+        'args/1: unknown key "titel". Did you mean "title"?',
+      ],
+      [
+        "threads.createReview",
+        [pull, { comments: [{ path: "a", body: "b", lien: 1 }] }],
+        'args/1/comments/0: unknown key "lien". Did you mean "line"?',
+      ],
+      [
+        "repos.createLabel",
+        [repo, { name: "bug", zzz: 1 }],
+        'args/1: unknown key "zzz". Valid keys: name, colour, description.',
+      ],
+    ] as const) {
+      assert.equal((await errorOf(await post(name, [...args]))).message, message)
+    }
+  })
+
+  it("accepts extra fields on refs, and `signal` and `raw`", async () => {
+    const onRepo = await post("threads.create", [
+      { ...repo, future: 1 },
+      { kind: "issue", title: "Bug", raw: {} },
+      { signal: {} },
+    ])
+    assert.equal(onRepo.status, 200)
+    const onThread = await post("threads.createComment", [{ ...pull, future: 1 }, "hi"])
+    assert.equal(onThread.status, 200)
+  })
+
+  it("answers reads, listing the ignored keys in a header", async () => {
+    const response = await get("ci.runs", [repo, { workflw: "ci" }])
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get("forges-ignored-keys"), "args/1/workflw")
+    const clean = await get("ci.runs", [repo, { perPage: 5 }])
+    assert.equal(clean.headers.get("forges-ignored-keys"), null)
+  })
+
+  it("keeps the header short and printable, whatever the keys", async () => {
+    const keys = [
+      "a,b\r\n",
+      "\ud800é",
+      "x".repeat(5000),
+      ...Array.from({ length: 50 }, (_, i) => `k${i}`),
+    ]
+    const response = await get("ci.runs", [repo, Object.fromEntries(keys.map((key) => [key, 1]))])
+    assert.equal(response.status, 200)
+    const header = response.headers.get("forges-ignored-keys")!
+    assert.match(header, /^args\/1\/a%2Cb%0D%0A, args\/1\/%EF%BF%BD%C3%A9, /)
+    assert.ok(header.length < 1500)
+    assert.equal(header.split(", ").length, 10)
   })
 })

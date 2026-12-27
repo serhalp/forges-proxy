@@ -15,6 +15,8 @@ import { callVerb, routedVerb, withSignal } from "../verbs.ts"
 
 const RATE_LIMITS_HEADER = "forges-rate-limits"
 const WIRE_HEADER = "forges-wire"
+const IGNORED_KEYS_HEADER = "forges-ignored-keys"
+const MAX_IGNORED_KEYS = 10
 
 /**
  * Dispatches a provider verb call: `GET ?args=<json array>` for reads and `POST { args }` for
@@ -24,14 +26,32 @@ export function verbRoute(context: Context): EventHandler {
   const dispatch = dispatcher(context)
   // Lets clients that never read `GET /_meta` (`proxyProvider()`) check wire compatibility.
   return async (event) => {
-    const response = await dispatch(event)
+    const ignored: string[] = []
+    const response = await dispatch(event, ignored)
     response.headers.set(WIRE_HEADER, String(manifest.wire))
+    if (ignored.length) {
+      response.headers.set(
+        IGNORED_KEYS_HEADER,
+        ignored.slice(0, MAX_IGNORED_KEYS).map(headerPath).join(", "),
+      )
+    }
     return response
   }
 }
 
-function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => Promise<Response> {
-  return async (event) => {
+/** Escapes a key the caller chose for use in a header value, and bounds its length. */
+function headerPath(path: string): string {
+  return path
+    .slice(0, 100)
+    .toWellFormed()
+    .replace(/[^!-~]|[%,]/gu, (char) => encodeURIComponent(char))
+}
+
+/** `ignored` collects the paths of argument keys that a read ignores. */
+function dispatcher(
+  context: Context,
+): (event: Parameters<EventHandler>[0], ignored: string[]) => Promise<Response> {
+  return async (event, ignored) => {
     const { forge, instance, verb: name } = getRouterParams(event, { decode: true })
     const mode = accessMode(context.env)
     const verb = routedVerb(name, mode)
@@ -62,6 +82,7 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
     if ("problem" in read) {
       return proxyError(400, read.problem)
     }
+    ignored.push(...read.ignored)
     const scope = `${forge}:${instance}`
     const key = signsCursors(mode, provider) ? await context.cursorKey() : undefined
     const unsigned = key && (await unsignedCursor(verb, read.args, key, scope))
