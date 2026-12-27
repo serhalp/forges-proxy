@@ -55,7 +55,9 @@ reports all verbs as supported from `can()`, and any verb not routed by the prox
 ## Timeouts
 
 Requests to the proxy time out after `timeout` milliseconds (default `30000`); `sources.stream()`
-connections do not time out.
+connections do not time out. A timeout rejects with `ForgeTimeoutError`, and a proxy that can't be
+reached with `ForgeNetworkError`, as direct providers do. If you abort a call yourself, it rejects
+with your signal's reason.
 
 ## Synchronous helpers
 
