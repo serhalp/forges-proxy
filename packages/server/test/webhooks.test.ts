@@ -69,6 +69,13 @@ describe("webhooks", () => {
       const body = JSON.stringify([event])
       assert.equal((await deliver(body, await signDelivery("fake", body, "whsec"))).status, 200)
     })
+
+    it("does not purge, as nothing is cached", async () => {
+      const body = JSON.stringify([event])
+      const response = await deliver(body, await signDelivery("fake", body, "whsec"))
+      assert.deepEqual(await response.json(), { purged: [] })
+      assert.deepEqual(recorded.purges, [])
+    })
   })
 })
 
@@ -113,6 +120,30 @@ describe("handleEvents", () => {
     assert.equal(recorded.purges.length, 1)
     assert.equal(logged[0]?.message, "handleEvents failed")
     assert.doesNotMatch(await response.text(), /queue down/)
+  })
+
+  it("still invokes handleEvents when purging fails, and says so", async () => {
+    let handled = 0
+    const server = createProxy(createForges([factory]), {
+      logger: { error: (entry) => void logged.push(entry) },
+      purge: () => Promise.reject(new Error("429 from the CDN")),
+      handleEvents: () => {
+        handled++
+        if (fail) throw new Error("queue down")
+      },
+    })
+    const body = JSON.stringify([event])
+    const headers = await signDelivery("fake", body, "whsec")
+    const url = "http://proxy.test/webhooks/fake/fake.test"
+    const response = await server.fetch(new Request(url, { method: "POST", headers, body }))
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), { purged: [], purgeFailed: true })
+    assert.equal(handled, 1)
+    assert.equal(logged[0]?.message, "purge failed")
+    fail = true
+    const failed = await server.fetch(new Request(url, { method: "POST", headers, body }))
+    assert.equal(failed.status, 500)
+    assert.equal(handled, 2)
   })
 
   it("does not invoke handleEvents when signature verification fails", async () => {
