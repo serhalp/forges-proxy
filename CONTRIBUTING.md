@@ -13,8 +13,8 @@ This repo is a pnpm workspace. The server uses [h3](https://h3.dev/) v2 and buil
 [tsdown](https://tsdown.dev/).
 
 - `packages/server`: `@forges-proxy/server`. `src/index.ts` (`createServer()`) wires the middleware
-  and routes (`src/routes/`). `src/manifest.ts` re-exports verb and model schemas from
-  `forges/schema`.
+  and routes (`src/routes/`). `src/node.ts` is the Node-only `./node` entry. `src/manifest.ts`
+  re-exports verb and model schemas from `forges/schema`.
 - `packages/client`: `@forges-proxy/client` (`discoverProviders()`, `proxyProvider()`,
   `fetchProxyMeta()`).
 - `demos/*`: example deployments for each platform and framework. Keep platform-specific code in the

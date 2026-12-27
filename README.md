@@ -87,7 +87,8 @@ If you pass `createServer({ anonymousForges: true })`, any forge not configured 
 that supports unauthenticated reads at its default host is also enabled anonymously (currently
 GitHub, GitLab, Codeberg, gitea.com, Bitbucket, Gitee, Cursor Origin, Pushin, GitCafe, and
 Upstream). Tangled is excluded because its reads fetch hosts specified in caller arguments, which
-would create an SSRF risk without an egress allowlist. All demos enable `anonymousForges`.
+would create an SSRF risk without [restricting upstream requests](#restrict-upstream-requests). All
+demos enable `anonymousForges`.
 
 You must set either `FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
 
@@ -274,6 +275,39 @@ webhook signature. See the `forges` [webhooks guide](https://forges.link/guides/
 Public reads are cached at the CDN, while cache misses make upstream requests to the forge. To add
 an upstream HTTP cache beneath the provider, pass a custom `fetch` implementation to
 `createServer({ fetch })`.
+
+### Restrict upstream requests
+
+Some reads fetch a URL that came from the caller or from content on the forge, such as Tangled
+identities and externally hosted release assets. On Node.js, use `guardedFetch` to keep those
+requests off your private network. It only connects to public IP addresses, checking each one as the
+socket connects, including after a redirect:
+
+```ts
+import { createServer } from "@forges-proxy/server"
+import { guardedFetch } from "@forges-proxy/server/node"
+
+export default createServer({ fetch: guardedFetch })
+```
+
+If a forge you configured is on a private network, list its origin, including the port if it isn't
+the default:
+
+```ts
+import { createGuardedFetch } from "@forges-proxy/server/node"
+
+createServer({ fetch: createGuardedFetch({ trustedOrigins: ["https://ghes.corp.example"] }) })
+```
+
+- Requests to any other public host still go through, so callers may still be able to make the
+  server fetch a public URL.
+- Trusted origins are reachable from every provider that uses this `fetch`, not only the one they
+  belong to.
+- To add caching or logging, wrap `guardedFetch` rather than the other way around.
+- `guardedFetch` connects directly and ignores `HTTP_PROXY`. If your server reaches the internet
+  through a proxy, filter there instead.
+- This entry needs Node.js. On Cloudflare Workers and other edge platforms, rely on the platform's
+  own restrictions.
 
 ## Logging
 

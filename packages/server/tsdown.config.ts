@@ -1,7 +1,8 @@
 import { defineConfig } from "tsdown"
 
 export default defineConfig({
-  entry: ["src/index.ts"],
+  // `node` is a separate entry so that edge bundles of `index` never contain it or `undici`.
+  entry: ["src/index.ts", "src/node.ts"],
   platform: "neutral",
   // `engines.node`, as `forges` requires.
   target: "node22.18",

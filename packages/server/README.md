@@ -38,7 +38,7 @@ configured from `process.env` on its first request.
 | `env`             | `process.env`                                           | `FORGES_*` and `FORGES_PROXY_*` variables. `FORGES_PROXY_*` are read per request; providers are built once, on the first request.                        |
 | `anonymousForges` | `false`                                                 | Also serve, anonymously, every forge `env` doesn't configure that supports unauthenticated reads at its default instance. Intended for public instances. |
 | `forges`          | built from `env`                                        | A `Forges` registry to serve instead of building providers from `env`.                                                                                   |
-| `fetch`           | `fetch`                                                 | The `fetch` providers use, e.g. one that caches upstream responses.                                                                                      |
+| `fetch`           | `fetch`                                                 | The `fetch` providers use, e.g. `guardedFetch` or one that caches responses.                                                                             |
 | `purge`           | none; cached entries expire by age                      | `(tags) => Promise<void>`. Purges CDN cache entries by tag when a webhook delivery reports changes.                                                      |
 | `handleEvents`    | none                                                    | `(events, { forge, instance }) => void \| Promise<void>`. Called with verified webhook events after purging, and awaited; throwing answers `500`.        |
 | `cdnHeaders`      | `standardCdnHeaders` (`CDN-Cache-Control`, `Cache-Tag`) | `({ cacheControl, tags }) => headers`. Formats the CDN cache headers of cacheable public reads, e.g. for a CDN's own header names.                       |
@@ -46,6 +46,11 @@ configured from `process.env` on its first request.
 
 The package also exports `standardCdnHeaders` and the types `ServerOptions`, `Server`, `Env`,
 `Purge`, `HandleEvents`, `CdnHeaders`, and `Logger`.
+
+`@forges-proxy/server/node` exports `guardedFetch` and `createGuardedFetch({ trustedOrigins })` for
+the `fetch` option, to
+[restrict upstream requests](https://github.com/serhalp/forges-proxy#restrict-upstream-requests) to
+public IP addresses.
 
 ## Deploy
 

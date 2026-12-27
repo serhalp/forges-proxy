@@ -47,8 +47,10 @@ repo, so upgrading is a dependency bump.
 
 The core package contains no platform-specific code. Platform integration points (CDN cache header
 names via `cdnHeaders`, cache-tag purging via `purge`, and custom upstream `fetch`) are passed as
-options to `createServer()`. `demos/` contains working deployments for each target platform, tested
-with `pnpm smoke <url>`.
+options to `createServer()`. The one exception is `@forges-proxy/server/node`, a separate entry that
+the main one never imports (see
+[Guarded upstream requests](#guarded-upstream-requests-are-opt-in-and-node-only)). `demos/` contains
+working deployments for each target platform, tested with `pnpm smoke <url>`.
 
 The server is built on [h3](https://h3.dev) and bundled with tsdown, keeping `forges` as a normal
 dependency. We replaced an earlier Nitro setup because routing only required a few `app.get()`
@@ -208,6 +210,21 @@ Cache API or memory. It was removed because in-memory caches are cold on serverl
 Cloudflare's Cache API requires a custom domain, and CDN response caching already absorbs repeated
 public reads. Deployments that want upstream response caching can pass a custom `fetch` to
 `createServer({ fetch })`.
+
+### Guarded upstream requests are opt-in and Node-only
+
+`guardedFetch` (`@forges-proxy/server/node`) checks addresses in the socket's own connect step.
+Resolving the hostname first and then calling `fetch` would leave a gap for DNS rebinding, and
+wouldn't cover redirects that `fetch` follows. `forges` skips its own DNS check whenever a custom
+`fetch` is passed, which this server always does.
+
+- **`undici` is a dependency** because Node.js doesn't expose a way to customize how its built-in
+  `fetch` connects. It accepts a `dispatcher`, but only from a compatible `undici` major: an
+  `undici` 8 `Agent` fails on Node.js 22 and 24. So the guard uses `undici`'s own `fetch` with its
+  own `Agent`, pinned to v7 since v8 requires a newer Node.js than our `engines`.
+- **It's opt-in** because private instances commonly serve forges on private networks, which need
+  `trustedOrigins`.
+- **It takes no inner `fetch`**, since it can only make guarantees about sockets it opens itself.
 
 ### Manifest sourced from `forges/schema`
 
