@@ -23,13 +23,12 @@ export async function resultResponse(
   request: Request,
   result: unknown,
   context: {
-    verb: VerbSignature
-    mode: AccessMode
+    cacheable: boolean
     tags: string[]
     cdnHeaders: CdnHeaders
   },
 ): Promise<Response> {
-  const cacheable = isCacheable(context.verb, context.mode)
+  const { cacheable } = context
   const headers = cacheHeaders(cacheable, context)
   if (result instanceof ReadableStream) {
     return new Response(result, {

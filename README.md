@@ -136,6 +136,10 @@ Listing endpoints return a single page (`{ items, cursor }`). Pass `cursor` back
 argument to fetch the next page. On public instances with authenticated providers, the proxy
 HMAC-signs `cursor.nextUrl` and rejects unsigned or tampered URLs.
 
+The proxy also answers `429` when a feed (`repos.events`, `users.events`, `notifications.list`) is
+read again sooner than GitHub allows, whoever read it last. Wait, or pass `force: true` in the
+options. Callers that pass `cursor.etag` get an empty page with `throttled: true` instead.
+
 ```sh
 curl -G https://forges.example.com/github/github.com/repos.get \
   --data-urlencode 'args=[{"forge":"github","instance":"github.com","owner":"danielroe","name":"forges"}]'

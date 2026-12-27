@@ -61,8 +61,7 @@ export async function unsignedCursor(
   key: CryptoKey,
   scope: string,
 ): Promise<string | undefined> {
-  const index = verb.params.findIndex((param) => param.options)
-  const cursor = index < 0 ? undefined : cursorOf(args[index])
+  const cursor = cursorArg(verb, args)
   if (typeof cursor?.nextUrl !== "string") {
     return undefined
   }
@@ -88,6 +87,15 @@ function decode(signature: string): Uint8Array<ArrayBuffer> | undefined {
   } catch {
     return undefined
   }
+}
+
+/** The `cursor` a caller passed in the verb's options argument, if any. */
+export function cursorArg(
+  verb: VerbSignature,
+  args: unknown[],
+): Record<string, unknown> | undefined {
+  const index = verb.params.findIndex((param) => param.options)
+  return index < 0 ? undefined : cursorOf(args[index])
 }
 
 function cursorOf(value: unknown): Record<string, unknown> | undefined {
