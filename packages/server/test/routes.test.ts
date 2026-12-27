@@ -3,6 +3,7 @@ import { describe, it } from "node:test"
 import { createForges, RateLimitedError } from "forges"
 import { fake } from "forges/fake"
 import { encode } from "forges/wire"
+import { createServer } from "../src/index.ts"
 import { createProxy, env } from "./support/proxy.ts"
 import * as v from "valibot"
 
@@ -187,6 +188,37 @@ describe("private mode", () => {
     assert.deepEqual(body.skipped, [
       { forge: "gitlab", suffix: "", reason: "needs TOKEN, or ENABLED for anonymous reads" },
     ])
+  })
+
+  it("keeps serving other forges when two sets configure the same instance", async () => {
+    const logged: Record<string, unknown>[] = []
+    const server = createServer({
+      env: {
+        FORGES_PROXY_SECRET: "s3cret",
+        FORGES_GITHUB_TOKEN: "a",
+        FORGES_GITHUB_TOKEN_WORK: "b",
+        FORGES_PUSHIN_ENABLED: "1",
+      },
+      logger: { error: ({ message: _message, ...entry }) => void logged.push(entry) },
+      fetch: async () => Response.json({}),
+    })
+    const meta = await server.fetch(
+      new Request("http://proxy.test/_meta", { headers: authorization }),
+    )
+    assert.equal(meta.status, 200)
+    const body = v.parse(
+      v.object({
+        providers: v.array(v.object({ forge: v.string() })),
+        skipped: v.array(v.record(v.string(), v.string())),
+      }),
+      await meta.json(),
+    )
+    assert.deepEqual(body.providers, [{ forge: "pushin" }])
+    assert.deepEqual(
+      body.skipped.map((entry) => entry.suffix),
+      ["", "WORK"],
+    )
+    assert.deepEqual(body.skipped, logged)
   })
 })
 

@@ -1,9 +1,9 @@
-import { providersFromEnv } from "forges/env"
 import type { ForgeCapabilities, ForgeProvider } from "forges"
 import type { EventHandler } from "h3"
 import { accessMode } from "../access.ts"
 import type { Context } from "../context.ts"
 import { manifest } from "../manifest.ts"
+import { providerSets } from "../providers.ts"
 import { cachedResponse } from "../response.ts"
 import { isRouted } from "../verbs.ts"
 
@@ -83,7 +83,7 @@ export function metaRoute(context: Context): EventHandler {
 function skippedProviders(
   context: Context,
 ): Array<{ forge: string; suffix: string; reason: string }> {
-  return providersFromEnv(context.env).flatMap((entry) =>
+  return providerSets(context.env).flatMap((entry) =>
     entry.skipped ? [{ forge: entry.forge, suffix: entry.suffix, reason: entry.skipped }] : [],
   )
 }

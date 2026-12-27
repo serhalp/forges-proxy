@@ -30,6 +30,34 @@ describe("providers", () => {
     assert.ok(all.includes("github:github.com"))
   })
 
+  it("ignores empty env values when choosing anonymous defaults", () => {
+    assert.ok(names({ FORGES_GITHUB_TOKEN: "" }, true).includes("github:github.com"))
+  })
+
+  it("disables a forge instance that two sets configure, keeping other forges", () => {
+    const env = {
+      FORGES_GITHUB_TOKEN: "a",
+      FORGES_GITHUB_TOKEN_WORK: "b",
+      FORGES_GITLAB_TOKEN: "c",
+    }
+    const errors: unknown[] = []
+    const logger = { error: (event: unknown) => void errors.push(event) }
+    const { providers: served } = providers(env, { fetch, anonymous: true, logger })
+    assert.ok(!served.some((provider) => provider.forge === "github"))
+    assert.ok(served.some((provider) => provider.forge === "gitlab"))
+    const reason =
+      "FORGES_GITHUB_*, FORGES_GITHUB_*_WORK all configure github.com; set FORGES_GITHUB_INSTANCE_<SUFFIX> to tell them apart"
+    assert.deepEqual(errors, [
+      { message: "Provider skipped", forge: "github", suffix: "", reason },
+      { message: "Provider skipped", forge: "github", suffix: "WORK", reason },
+    ])
+    assert.deepEqual(names({ ...env, FORGES_GITHUB_INSTANCE_WORK: "work" }, false), [
+      "github:github.com",
+      "github:work",
+      "gitlab:gitlab.com",
+    ])
+  })
+
   it("logs skipped providers configured in env without logging skipped anonymous defaults", () => {
     const errors: unknown[] = []
     providers(
