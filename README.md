@@ -97,9 +97,9 @@ You must set either `FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
   downtime, set `FORGES_PROXY_PREVIOUS_SECRET` to the old secret and `FORGES_PROXY_SECRET` to the
   new one; both are accepted until you unset `FORGES_PROXY_PREVIOUS_SECRET`.
 - `FORGES_PROXY_PUBLIC=1`: runs a public, read-only instance with no authentication. Write verbs,
-  account verbs, and privileged reads (security alerts, collaborators, branch rules) are disabled.
-  Any forge tokens configured on a public instance must be scoped to public data only (for example,
-  a fine-grained GitHub token with public-only access).
+  account verbs, and privileged reads (security alerts, collaborators, branch rules, CI logs, asset
+  downloads) are disabled. Any forge tokens configured on a public instance must be scoped to public
+  data only (for example, a fine-grained GitHub token with public-only access).
 
 ## HTTP API
 
