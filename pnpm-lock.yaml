@@ -333,6 +333,9 @@ importers:
       forges:
         specifier: 0.4.1
         version: 0.4.1
+      srvx:
+        specifier: 1.0.8
+        version: 1.0.8
       tsdown:
         specifier: 0.23.7
         version: 0.23.7(oxc-resolver@11.24.2)(typescript@7.0.2)
