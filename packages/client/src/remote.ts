@@ -521,11 +521,12 @@ async function toError(response: Response, origin: object): Promise<Error> {
 function errorFrom(json: unknown, status: number, origin: object): Error {
   const body = v.safeParse(ErrorBody, json)
   const {
-    name = "ForgeApiError",
+    name,
     message = `The proxy answered ${status}`,
     ...fields
   } = body.success ? body.output.error : {}
-  const Class = ERRORS.get(name)
+  // Without a name the error isn't the proxy's but its host's or CDN's, and only the status is known.
+  const Class = name && ERRORS.get(name)
   if (!Class) {
     return new ForgeApiError(message, status, "", origin)
   }

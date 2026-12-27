@@ -4,6 +4,7 @@ import type { ForgeProvider } from "forges"
 import {
   createForges,
   ForbiddenError,
+  ForgeApiError,
   github as githubForge,
   NotFoundError,
   RateLimitedError,
@@ -275,6 +276,22 @@ describe("remote provider", () => {
     await assert.rejects(fake.repos.get(repo, { signal: AbortSignal.abort() }), {
       name: "AbortError",
     })
+  })
+
+  it("keeps the HTTP status of errors that aren't the proxy's own", async () => {
+    const answering = (body: string) =>
+      proxyProvider({
+        url: "http://proxy.test",
+        forge: "github",
+        fetch: async () => new Response(body, { status: 504 }),
+      })
+    for (const body of ["<h1>Gateway Timeout</h1>", '{"error":{"message":"Gateway Timeout"}}']) {
+      await assert.rejects(answering(body).repos.get(repo), (error) => {
+        assert.ok(error instanceof ForgeApiError)
+        assert.deepEqual([error.status, error.body, error.forge], [504, "", "github"])
+        return true
+      })
+    }
   })
 
   it("runs synchronous helper methods locally when factories are provided", async () => {
