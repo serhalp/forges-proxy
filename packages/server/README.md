@@ -41,6 +41,7 @@ configured from `process.env` on its first request.
 | `fetch`           | `fetch`                                                 | The `fetch` providers use, e.g. one that caches upstream responses.                                                                                      |
 | `purge`           | none; cached entries expire by age                      | `(tags) => Promise<void>`. Purges CDN cache entries by tag when a webhook delivery reports changes.                                                      |
 | `handleEvents`    | none                                                    | `(events, { forge, instance }) => void \| Promise<void>`. Called with verified webhook events after purging, and awaited; throwing answers `500`.        |
+| `maxWebhookBytes` | 25 MB                                                   | Larger webhook deliveries get a `413`. They are buffered to verify their signature, so lower this if memory is tight.                                    |
 | `cdnHeaders`      | `standardCdnHeaders` (`CDN-Cache-Control`, `Cache-Tag`) | `({ cacheControl, tags }) => headers`. Formats the CDN cache headers of cacheable public reads, e.g. for a CDN's own header names.                       |
 | `logger`          | errors to `console.error`, no request logs              | `{ error(event), info?(event) }`, such as `console`, pino, or evlog's `log`. Pass the object itself, not unbound methods.                                |
 

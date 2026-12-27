@@ -39,6 +39,11 @@ export interface ServerOptions {
   purge?: Purge
   /** Invoked with verified webhook events after purging cache tags. Awaited before responding. */
   handleEvents?: HandleEvents
+  /**
+   * Largest webhook delivery to accept, in bytes; larger ones get a 413. Deliveries are buffered to
+   * verify their signature, so lower this on instances with little memory. @default 25 MB, GitHub's maximum
+   */
+  maxWebhookBytes?: number
   /** Formats CDN cache headers for cacheable public read responses. @default standardCdnHeaders */
   cdnHeaders?: CdnHeaders
   /**
@@ -76,6 +81,7 @@ export function createServer(options: ServerOptions = {}): Server {
     cursorKey: () => (cursorKey ??= signingKey(env)),
     purge: options.purge,
     handleEvents: options.handleEvents,
+    maxWebhookBytes: options.maxWebhookBytes ?? 25 * 1024 * 1024,
     cdnHeaders: options.cdnHeaders ?? standardCdnHeaders,
     logger,
   }
