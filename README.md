@@ -133,8 +133,10 @@ argument. Binary values are encoded as `{ "$bytes": "<base64>" }` and dates as
 `{ "$date": "<ISO 8601>" }`.
 
 Listing endpoints return a single page (`{ items, cursor }`). Pass `cursor` back in the options
-argument to fetch the next page. On public instances with authenticated providers, the proxy
-HMAC-signs `cursor.nextUrl` and rejects unsigned or tampered URLs.
+argument to fetch the next page. The proxy rejects a `cursor.nextUrl` that isn't under the base URL
+of the forge's API with `400`. On public instances with authenticated providers, it also HMAC-signs
+`cursor.nextUrl` and rejects unsigned or tampered URLs. Elsewhere, callers can still point it at any
+path of that API.
 
 ```sh
 curl -G https://forges.example.com/github/github.com/repos.get \
