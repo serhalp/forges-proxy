@@ -5,6 +5,7 @@ import { accessMode } from "../access.ts"
 import type { Context } from "../context.ts"
 import { manifest } from "../manifest.ts"
 import { cachedResponse } from "../response.ts"
+import { responseTags } from "../tags.ts"
 import { isRouted } from "../verbs.ts"
 
 const RETRY_MS = 5 * 60_000
@@ -73,7 +74,7 @@ export function metaRoute(context: Context): EventHandler {
     // Cache `GET /_meta` on public instances since `discoverProviders()` fetches it on startup.
     return cachedResponse(event.req, JSON.stringify(body), {
       mode,
-      tags: providers.map((provider) => `${provider.forge}:${provider.instance}`),
+      tags: providers.flatMap((provider) => responseTags(provider.forge, provider.instance)),
       cdnHeaders: context.cdnHeaders,
     })
   }
