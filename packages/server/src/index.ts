@@ -35,7 +35,10 @@ export interface ServerOptions {
   forges?: Forges
   /** Custom `fetch` implementation passed to providers (e.g. for upstream caching). @default fetch */
   fetch?: FetchLike
-  /** Purges CDN cache entries by tag when a webhook delivery reports changes. */
+  /**
+   * Purges CDN cache entries by tag when a webhook delivery reports changes. Not called on private
+   * instances, whose responses are never cached.
+   */
   purge?: Purge
   /** Invoked with verified webhook events after purging cache tags. Awaited before responding. */
   handleEvents?: HandleEvents

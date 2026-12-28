@@ -64,11 +64,15 @@ describe("GET /openapi.json", () => {
       assert.deepEqual([schema.minItems, schema.maxItems], [1, 2])
     })
 
-    it("documents binary streams, 204 responses, and default error responses", async () => {
+    it("omits verbs that relay files of any size", async () => {
+      const { doc } = await document()
+      assert.equal(doc.paths["/{forge}/{instance}/ci.log"], undefined)
+      assert.equal(doc.paths["/{forge}/{instance}/releases.downloadAsset"], undefined)
+    })
+
+    it("documents 204 responses and default error responses", async () => {
       const { doc } = await document()
       const path = (verb: string) => doc.paths[`/{forge}/{instance}/${verb}`].get.responses
-      assert.ok(path("ci.log")[200].content["application/octet-stream"])
-      assert.equal(path("ci.log")[200].content["application/json"], undefined)
       assert.ok(path("releases.latest")[204])
       assert.ok(path("releases.latest")[200].content["application/json"])
       assert.ok(path("repos.get").default)
@@ -86,6 +90,13 @@ describe("GET /openapi.json", () => {
 
   describe("on a private instance", () => {
     env({ FORGES_PROXY_SECRET: "s3cret" })
+
+    it("documents binary streams", async () => {
+      const { doc } = await document()
+      const { content } = doc.paths["/{forge}/{instance}/ci.log"].get.responses[200]
+      assert.ok(content["application/octet-stream"])
+      assert.equal(content["application/json"], undefined)
+    })
 
     it("documents write verbs as POST endpoints with bearer security", async () => {
       const { response, doc } = await document()

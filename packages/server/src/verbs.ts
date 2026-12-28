@@ -3,8 +3,12 @@ import type { AccessMode } from "./access.ts"
 import type { VerbSignature } from "./manifest.ts"
 import { manifest } from "./manifest.ts"
 
-// Read verbs that require elevated repository or organization permissions and are disabled on public instances.
+// Read verbs that are disabled on public instances.
 const PRIVILEGED = new Set([
+  // Relay files of any size, so anonymous callers could spend the host's bandwidth.
+  "releases.downloadAsset",
+  "ci.log",
+  // Require elevated repository or organization permissions.
   "securityAlerts.list",
   "repos.collaborators",
   "repos.permissionFor",
