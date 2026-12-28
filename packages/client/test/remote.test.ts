@@ -480,3 +480,17 @@ describe("proxyProvider", () => {
     assert.throws(() => proxyProvider({ url: "http://proxy.test", forge: "fake" }), TypeError)
   })
 })
+
+describe("browser support", () => {
+  it("loads in engines without Object.groupBy", async (t) => {
+    const { groupBy } = Object
+    t.after(() => Object.assign(Object, { groupBy }))
+    Reflect.deleteProperty(Object, "groupBy")
+    // The query loads a second copy, which runs the module's top level again.
+    const fresh = "../src/remote.ts?without-group-by"
+    const { proxyProvider: create }: { proxyProvider: typeof proxyProvider } = await import(fresh)
+    const github = create({ url: "http://proxy.test", forge: "github" })
+    assert.equal(github.can("repos.get"), true)
+    assert.equal(github.capabilities.webhooks.create, true)
+  })
+})
