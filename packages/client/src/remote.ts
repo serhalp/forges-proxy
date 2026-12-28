@@ -359,7 +359,10 @@ function remoteProvider(
       signal = given instanceof AbortSignal ? given : undefined
       sent = args.with(at, rest)
     }
-    sent = canonical(sent, at)
+    // Writes are never cached, and some clear a field with a trailing `undefined` (`setMilestone()`).
+    if (!write) {
+      sent = canonical(sent, at)
+    }
     const url = new URL(
       `${encodeURIComponent(forge)}/${encodeURIComponent(instance)}/${verb}`,
       options.url,
