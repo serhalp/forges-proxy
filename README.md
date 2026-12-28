@@ -97,9 +97,9 @@ You must set either `FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
   downtime, set `FORGES_PROXY_PREVIOUS_SECRET` to the old secret and `FORGES_PROXY_SECRET` to the
   new one; both are accepted until you unset `FORGES_PROXY_PREVIOUS_SECRET`.
 - `FORGES_PROXY_PUBLIC=1`: runs a public, read-only instance with no authentication. Write verbs,
-  account verbs, and privileged reads (security alerts, collaborators, branch rules) are disabled.
-  Any forge tokens configured on a public instance must be scoped to public data only (for example,
-  a fine-grained GitHub token with public-only access).
+  account verbs, and privileged reads (security alerts, collaborators, branch rules, CI logs, asset
+  downloads) are disabled. Any forge tokens configured on a public instance must be scoped to public
+  data only (for example, a fine-grained GitHub token with public-only access).
 
 ## HTTP API
 
@@ -135,6 +135,9 @@ argument. Binary values are encoded as `{ "$bytes": "<base64>" }` and dates as
 Listing endpoints return a single page (`{ items, cursor }`). Pass `cursor` back in the options
 argument to fetch the next page. On public instances with authenticated providers, the proxy
 HMAC-signs `cursor.nextUrl` and rejects unsigned or tampered URLs.
+
+When a forge rate-limits a request, the proxy returns a `429` with `Retry-After`, which defaults to
+60 seconds when the forge gives no reset time.
 
 ```sh
 curl -G https://forges.example.com/github/github.com/repos.get \
@@ -208,10 +211,11 @@ const providers = await discoverProviders({ url, secret, factories: [github] })
 
 Listings fetch one page per HTTP request whether you iterate with `for await` or call `.page()`.
 `sources.stream()` reads the SSE endpoint and throws `StreamClosedError` (with the last cursor
-attached) when the connection closes so you can resume. Upstream errors are reconstructed into their
-original `ForgeError` subclasses. Unrouted verbs reject with `UnsupportedOperationError` and report
-`false` from `can()`. Call `refreshCapabilities()` to re-fetch provider capabilities from
-`GET /_meta`.
+attached) when the connection closes or breaks so you can resume. Upstream errors are reconstructed
+into their original `ForgeError` subclasses, and a proxy that can't be reached or doesn't answer in
+time rejects with `ForgeNetworkError` or `ForgeTimeoutError`, as a forge would. Unrouted verbs
+reject with `UnsupportedOperationError` and report `false` from `can()`. Call
+`refreshCapabilities()` to re-fetch provider capabilities from `GET /_meta`.
 
 `rateLimits()` returns the budgets attached to the provider's most recent response. Note that:
 
@@ -232,7 +236,9 @@ forward normalized events to your code.
 Without webhooks, cached public reads expire via TTL (`max-age=60, stale-while-revalidate=600`).
 When you configure `purge` in `createServer()` (as in the Netlify Functions and Netlify Server
 demos), each verified webhook delivery purges the cache tags for every repository affected by the
-delivery.
+delivery. Private instances never purge, as their responses are not cached. If `purge` fails, the
+proxy logs the error, still calls `handleEvents`, and answers `200` with
+`{ "purged": [], "purgeFailed": true }`; the affected entries expire via TTL.
 
 If you also pass `handleEvents`, the proxy calls it after purging with the normalized
 [`ForgeEvent`s](https://forges.link/concepts/events) and the `{ forge, instance }` source:
@@ -277,9 +283,9 @@ an upstream HTTP cache beneath the provider, pass a custom `fetch` implementatio
 
 ## Logging
 
-By default, the server only logs unhandled errors and `handleEvents` failures to `console.error`.
-Pass a `logger` object (`{ error(event), info?(event) }`) to `createServer()` to route error logs
-and emit a structured `info` log on every request
+By default, the server only logs unhandled errors and `purge` and `handleEvents` failures to
+`console.error`. Pass a `logger` object (`{ error(event), info?(event) }`) to `createServer()` to
+route error logs and emit a structured `info` log on every request
 (`{ message: "request", method, path, status, durationMs }`). `console`, pino, and
 [evlog](https://evlog.dev)'s `log` all match this interface. Pass the logger object itself rather
 than unbound methods so `this` is preserved. Requests served directly by the CDN do not reach the
