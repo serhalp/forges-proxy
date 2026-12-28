@@ -144,6 +144,11 @@ path of that API.
 When a forge rate-limits a request, the proxy returns a `429` with `Retry-After`, which defaults to
 60 seconds when the forge gives no reset time.
 
+The proxy also answers `429` when the first page of a feed (`repos.events`, `users.events`,
+`notifications.list`) is read again sooner than GitHub allows, whichever caller of that server
+instance read it last. Wait, or pass `force: true` in the options. Callers that pass `cursor.etag`
+get an empty page with `throttled: true` instead.
+
 ```sh
 curl -G https://forges.example.com/github/github.com/repos.get \
   --data-urlencode 'args=[{"forge":"github","instance":"github.com","owner":"danielroe","name":"forges"}]'
@@ -218,9 +223,11 @@ Listings fetch one page per HTTP request whether you iterate with `for await` or
 `sources.stream()` reads the SSE endpoint and throws `StreamClosedError` (with the last cursor
 attached) when the connection closes or breaks so you can resume. Upstream errors are reconstructed
 into their original `ForgeError` subclasses, and a proxy that can't be reached or doesn't answer in
-time rejects with `ForgeNetworkError` or `ForgeTimeoutError`, as a forge would. Unrouted verbs
-reject with `UnsupportedOperationError` and report `false` from `can()`. Call
-`refreshCapabilities()` to re-fetch provider capabilities from `GET /_meta`.
+time rejects with `ForgeNetworkError` or `ForgeTimeoutError`, as a forge would. Reading a feed again
+too soon rejects with `RateLimitedError`, where `forges` alone returns an empty `throttled` page,
+unless you pass `cursor.etag` or `force: true`. Unrouted verbs reject with
+`UnsupportedOperationError` and report `false` from `can()`. Call `refreshCapabilities()` to
+re-fetch provider capabilities from `GET /_meta`.
 
 `rateLimits()` returns the budgets attached to the provider's most recent response. Note that:
 

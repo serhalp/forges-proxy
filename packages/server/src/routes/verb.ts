@@ -1,12 +1,12 @@
 import type { ForgeProvider } from "forges"
-import { UnknownForgeError, UnsupportedOperationError } from "forges"
+import { RateLimitedError, UnknownForgeError, UnsupportedOperationError } from "forges"
 import { encode } from "forges/wire"
 import type { EventHandler } from "h3"
 import { getRouterParams } from "h3"
 import { accessMode } from "../access.ts"
 import { readArgs } from "../args.ts"
 import type { Context } from "../context.ts"
-import { foreignCursor, signPage, signsCursors, unsignedCursor } from "../cursors.ts"
+import { cursorArg, foreignCursor, signPage, signsCursors, unsignedCursor } from "../cursors.ts"
 import { abortedResponse, errorResponse, isAbort, proxyError } from "../errors.ts"
 import { isCacheable, resultResponse } from "../response.ts"
 import { responseTags } from "../tags.ts"
@@ -71,9 +71,22 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
       return proxyError(400, badCursor)
     }
 
+    let cacheable = isCacheable(verb, mode)
     let result: unknown
     try {
       result = await callVerb(provider, name, verb, withSignal(verb, read.args, event.req.signal))
+      if (isThrottled(result)) {
+        // The empty page says nothing about the feed. Only a poller that sent an `etag` has items to keep.
+        if (!cursorArg(verb, read.args)?.etag) {
+          throw new RateLimitedError(
+            `${forge} asked to wait before reading ${name} again`,
+            429,
+            "",
+            { forge, instance, resetAt: result.nextPollAt },
+          )
+        }
+        cacheable = false
+      }
       if (key && verb.listing) {
         result = await signPage(result, key, scope)
       }
@@ -85,7 +98,7 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
     }
     // Omit rate-limit budgets from cacheable reads: CDN hits would replay stale ones, and they would
     // change the `ETag` of an unchanged page.
-    if (isCacheable(verb, mode)) {
+    if (cacheable) {
       result = withoutRateLimit(result)
     }
     const tags = responseTags(
@@ -95,12 +108,11 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
       result instanceof ReadableStream ? undefined : result,
     )
     const response = await resultResponse(event.req, result, {
-      verb,
-      mode,
+      cacheable,
       tags,
       cdnHeaders: context.cdnHeaders,
     })
-    return isCacheable(verb, mode) ? response : withRateLimits(response, provider)
+    return cacheable ? response : withRateLimits(response, provider)
   }
 }
 
@@ -110,6 +122,13 @@ function withoutRateLimit(page: unknown): unknown {
   }
   const { rateLimit: _rateLimit, ...rest } = page
   return rest
+}
+
+/** Whether `result` is the empty page a provider returns instead of reading a feed again too soon. */
+function isThrottled(result: unknown): result is { nextPollAt?: Date } {
+  return (
+    typeof result === "object" && result !== null && "throttled" in result && !!result.throttled
+  )
 }
 
 /**

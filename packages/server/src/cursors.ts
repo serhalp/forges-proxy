@@ -119,7 +119,10 @@ function decode(signature: string): Uint8Array<ArrayBuffer> | undefined {
 }
 
 /** The `cursor` a caller passed in the verb's options argument, if any. */
-function cursorArg(verb: VerbSignature, args: unknown[]): Record<string, unknown> | undefined {
+export function cursorArg(
+  verb: VerbSignature,
+  args: unknown[],
+): Record<string, unknown> | undefined {
   const index = verb.params.findIndex((param) => param.options)
   return index < 0 ? undefined : cursorOf(args[index])
 }
