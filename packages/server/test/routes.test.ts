@@ -10,7 +10,7 @@ import * as v from "valibot"
 
 const factory = fake({
   seed: {
-    repos: [{ repo: "acme/widgets", description: "Widgets" }],
+    repos: [{ repo: "acme/widgets", description: "Widgets" }, { repo: "acme/日本" }],
     files: [{ repo: "acme/widgets", path: "README.md", content: "hi" }],
     threads: [
       { repo: "acme/widgets", kind: "issue", title: "Bug" },
@@ -206,6 +206,17 @@ describe("public mode", () => {
     assert.ok(response.headers.get("cache-tag")!.split(",").includes("fake:fake.test"))
   })
 
+  it("serves repositories whose names a header can't hold", async () => {
+    const response = await read("repos.get", [{ ...repo, name: "日本" }])
+    assert.equal(response.status, 200)
+    assert.ok(
+      response.headers
+        .get("cache-tag")!
+        .split(",")
+        .includes("fake:fake.test/acme/%E6%97%A5%E6%9C%AC"),
+    )
+  })
+
   it("uses custom cdnHeaders when configured", async () => {
     const custom = createProxy(forges, {
       cdnHeaders: ({ cacheControl, tags }) => ({ "x-cdn": `${cacheControl}; ${tags.length}` }),
@@ -242,6 +253,8 @@ describe("public mode", () => {
   it("blocks privileged read verbs with 501", async () => {
     assert.equal((await read("securityAlerts.list", [repo])).status, 501)
     assert.equal((await read("repos.collaborators", [repo])).status, 501)
+    assert.equal((await read("ci.log", [])).status, 501)
+    assert.equal((await read("releases.downloadAsset", [])).status, 501)
   })
 
   it("lists only public read verbs and omits skipped provider diagnostics in GET /_meta", async () => {

@@ -24,8 +24,10 @@ client ──▶ CDN ──▶ auth middleware ──▶ verb route ──▶ fo
   Each event's `id` is its cursor so standard SSE clients resume automatically. Never cached.
 - **Webhooks** (`POST /webhooks/:forge/:instance`): Verifies the webhook signature via
   `provider.webhooks.ingest()`, computes affected repository tags via `affectedKeys()`, calls the
-  deployment's `purge` hook, and awaits `handleEvents`. If `handleEvents` throws, the route returns
-  `500` so the failure is visible in the forge's webhook delivery log.
+  deployment's `purge` hook on public instances, and awaits `handleEvents`. If `handleEvents`
+  throws, the route returns `500` so the failure is visible in the forge's webhook delivery log. A
+  failed purge is only logged: entries expire anyway, and a redelivery would repeat `handleEvents`.
+  The body has to be buffered before its signature can be checked, so `maxWebhookBytes` caps it.
 - **Operations manifest** (`packages/server/src/manifest.ts`): Re-exports routable verbs and model
   schemas from `forges/schema`. Drives routing, argument validation, `AbortSignal` injection,
   `GET /_meta`, `/openapi.json`, and `/_docs`.
