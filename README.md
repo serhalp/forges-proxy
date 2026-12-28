@@ -132,6 +132,9 @@ You must set either `FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
 argument. Binary values are encoded as `{ "$bytes": "<base64>" }` and dates as
 `{ "$date": "<ISO 8601>" }`.
 
+A write with an unknown key in its options or input is rejected with a 400. Reads ignore unknown
+options.
+
 Listing endpoints return a single page (`{ items, cursor }`). Pass `cursor` back in the options
 argument to fetch the next page. The proxy rejects a `cursor.nextUrl` that isn't under the base URL
 of the forge's API with `400`. On public instances with authenticated providers, it also HMAC-signs

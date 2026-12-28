@@ -359,7 +359,10 @@ function remoteProvider(
       signal = given instanceof AbortSignal ? given : undefined
       sent = args.with(at, rest)
     }
-    sent = canonical(sent, at)
+    // Writes are never cached, and some clear a field with a trailing `undefined` (`setMilestone()`).
+    if (!write) {
+      sent = canonical(sent, at)
+    }
     const url = new URL(
       `${encodeURIComponent(forge)}/${encodeURIComponent(instance)}/${verb}`,
       options.url,
@@ -551,11 +554,12 @@ async function toError(response: Response, origin: object): Promise<Error> {
 function errorFrom(json: unknown, status: number, origin: object): Error {
   const body = v.safeParse(ErrorBody, json)
   const {
-    name = "ForgeApiError",
+    name,
     message = `The proxy answered ${status}`,
     ...fields
   } = body.success ? body.output.error : {}
-  const Class = ERRORS.get(name)
+  // An error without a name comes from the proxy's host or CDN, not the proxy itself.
+  const Class = name && ERRORS.get(name)
   if (!Class) {
     return new ForgeApiError(message, status, "", origin)
   }

@@ -3,6 +3,8 @@ import { describe, it } from "node:test"
 import { createForges, RateLimitedError } from "forges"
 import { fake } from "forges/fake"
 import { encode } from "forges/wire"
+import { createServer } from "../src/index.ts"
+import { manifest } from "../src/manifest.ts"
 import { createProxy, env } from "./support/proxy.ts"
 import * as v from "valibot"
 
@@ -489,5 +491,122 @@ describe("dispatch", () => {
     assert.equal(response.status, 429)
     assert.ok(response.headers.get("retry-after"))
     assert.equal((await errorOf(response)).name, "RateLimitedError")
+  })
+})
+
+describe("unknown argument keys", () => {
+  env({ FORGES_PROXY_SECRET: "s3cret" })
+  const authorization = { authorization: "Bearer s3cret" }
+  const provider = fake({
+    seed: {
+      repos: [{ repo: "acme/widgets" }],
+      threads: [{ repo: "acme/widgets", kind: "pull_request", title: "Change" }],
+    },
+  })
+  const proxy = createServer({ forges: createForges([provider]) })
+  const pull = { ...issue, kind: "pull_request" as const }
+  const post = (name: string, args: unknown[]) =>
+    proxy.fetch(
+      new Request(`http://proxy.test/fake/fake.test/${name}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...authorization },
+        body: JSON.stringify({ args }),
+      }),
+    )
+  const get = (name: string, args: unknown[]) =>
+    proxy.fetch(
+      new Request(
+        `http://proxy.test/fake/fake.test/${name}?args=${encodeURIComponent(JSON.stringify(args))}`,
+        { headers: authorization },
+      ),
+    )
+
+  it("rejects a misspelled option on a write without making it", async () => {
+    const response = await post("threads.merge", [
+      pull,
+      { method: "merge", expectedSha: "0".repeat(40) },
+    ])
+    assert.equal(response.status, 400)
+    assert.equal((await errorOf(response)).message, "args/1/expectedSha: unknown key")
+    assert.equal((await provider.threads.get(pull)).state, "open")
+  })
+
+  it("rejects an unknown key in every write verb's options", async () => {
+    const writes = Object.entries(manifest.verbs).filter(([, verb]) => verb.write)
+    assert.ok(writes.length > 50)
+    for (const [name, verb] of writes) {
+      const at = verb.params.findIndex((param) => param.options)
+      const args = verb.params.map((_, index) => (index === at ? { madeUpKey: 1 } : null))
+      const response = await post(name, args)
+      assert.equal(response.status, 400, name)
+      assert.match(
+        (await errorOf(response)).message,
+        new RegExp(`^args/${at}/madeUpKey: unknown key`),
+        name,
+      )
+    }
+  })
+
+  it("rejects unknown keys in input models, including nested ones", async () => {
+    const commit = { branch: "main", message: "m", changes: [{ path: "a", content: "b" }] }
+    for (const [name, args, message] of [
+      ["threads.create", [repo, { kind: "issue", titel: "Bug" }], "args/1/titel: unknown key"],
+      [
+        "threads.createReview",
+        [pull, { comments: [{ path: "a", body: "b", lien: 1 }] }],
+        "args/1/comments/0/lien: unknown key",
+      ],
+      ["repos.createLabel", [repo, { name: "bug", zzz: 1 }], "args/1/zzz: unknown key"],
+      [
+        "contents.commitFiles",
+        [repo, { ...commit, changes: [{ path: "a", content: "b", executable: true }] }],
+        "args/1/changes/0/executable: unknown key",
+      ],
+      [
+        "contents.commitFiles",
+        [repo, { ...commit, author: { name: "A", email: "a@example.com", date: "x" } }],
+        "args/1/author/date: unknown key",
+      ],
+      // A received thread isn't a `ThreadUpdate`: its other fields would be dropped.
+      ["threads.update", [pull, { ref: pull, title: "New" }], "args/1/ref: unknown key"],
+    ] as const) {
+      assert.equal((await errorOf(await post(name, [...args]))).message, message)
+    }
+  })
+
+  it("accepts valid nested input", async () => {
+    const response = await post("contents.commitFiles", [
+      repo,
+      {
+        branch: "main",
+        message: "m",
+        changes: [{ path: "a", content: { $bytes: "Yg==" } }],
+        author: { name: "A", email: "a@example.com" },
+      },
+    ])
+    assert.equal(response.status, 200)
+  })
+
+  it("accepts extra fields on refs, and `signal` and `raw`", async () => {
+    const onRepo = await post("threads.create", [
+      { ...repo, future: 1 },
+      { kind: "issue", title: "Bug", raw: {} },
+      { signal: {} },
+    ])
+    assert.equal(onRepo.status, 200)
+    const onThread = await post("threads.createComment", [{ ...pull, future: 1 }, "hi"])
+    assert.equal(onThread.status, 200)
+    // The comment to reply to is an inline object rather than a model, but is received all the same.
+    const reply = await post("threads.replyToReviewComment", [
+      pull,
+      { ref: { ...pull, id: "1" }, future: 1 },
+      "hi",
+    ])
+    assert.doesNotMatch(await reply.text(), /unknown key/)
+  })
+
+  it("ignores unknown keys on reads", async () => {
+    const response = await get("ci.runs", [repo, { workflw: "ci" }])
+    assert.equal(response.status, 200)
   })
 })

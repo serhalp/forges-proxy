@@ -164,7 +164,12 @@ The wire format is additive within a version:
 
 - Outputs may gain fields and enum values (enums stay open, like `ForgeKind`). Removing, renaming,
   or changing the type of a field is breaking.
-- Inputs may gain optional arguments. A new required argument is breaking.
+- Inputs may gain optional arguments. A new required argument is breaking. An older server rejects a
+  write whose options or input model has a key it doesn't know with `400`, because the key may be a
+  safety check, such as the `sha` that a merge expects. On a read it ignores the key. Refs and other
+  models passed as arguments stay open, as callers pass back what they received. A received model is
+  not an input model, though: spreading a `Thread` into the `ThreadUpdate` of `threads.update` is
+  rejected, as most of its fields would be dropped.
 - New verbs are not breaking: a client calling one on an older proxy gets a 501
   `UnsupportedOperationError`. Removing or renaming a verb is breaking.
 - New error classes are not breaking. A new codec tag is.

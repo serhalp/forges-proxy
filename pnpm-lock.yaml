@@ -177,7 +177,7 @@ importers:
         version: 26.6.12
       evlog:
         specifier: 2.37.2
-        version: 2.37.2(fastify@5.12.8)(hono@4.13.26)
+        version: 2.37.2(fastify@5.12.8)(hono@4.13.28)
       forges:
         specifier: 0.4.1
         version: 0.4.1
@@ -210,7 +210,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.26)
+        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
     devDependencies:
       cf:
         specifier: 1.0.0
@@ -226,7 +226,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.26)
+        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
       srvx:
         specifier: 1.0.8
         version: 1.0.8
@@ -249,8 +249,8 @@ importers:
         specifier: ^0.1.0-alpha.5
         version: link:../../packages/server
       hono:
-        specifier: 4.13.26
-        version: 4.13.26
+        specifier: 4.13.28
+        version: 4.13.28
       srvx:
         specifier: 1.0.8
         version: 1.0.8
@@ -265,7 +265,7 @@ importers:
         version: 4.0.4
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.26)
+        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
 
   demos/netlify-server:
     dependencies:
@@ -277,7 +277,7 @@ importers:
         version: 4.2.1
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.26)
+        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
 
   demos/netlify-serverless:
     dependencies:
@@ -288,11 +288,11 @@ importers:
         specifier: 4.2.1
         version: 4.2.1
       '@netlify/functions':
-        specifier: 6.1.1
-        version: 6.1.1
+        specifier: 6.1.2
+        version: 6.1.2
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.26)
+        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
 
   demos/nitro:
     dependencies:
@@ -319,7 +319,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.26)
+        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
 
   packages/client:
     dependencies:
@@ -834,16 +834,24 @@ packages:
     resolution: {integrity: sha512-10RASHobwpQ3DKKptwPen6zxpbNUBCE+5WWFufOlRwyfNjwhY95h3XuvPFLNQMuROcZY9Yiw++Xww+qkcLkZtw==}
     engines: {node: '>=22.12.0'}
 
+  '@netlify/cache@4.2.2':
+    resolution: {integrity: sha512-465pszTiI4m5b+K92Akg3F2Bh59FQWWV5jPEOwDdwcWdsCRwWkYlzhFD5kJc9mFGj8snaQ0SShFEK+BVJxM3bw==}
+    engines: {node: '>=22.12.0'}
+
   '@netlify/edge-functions@4.0.4':
     resolution: {integrity: sha512-OGPI1E8hjKcmXejKvzf/t7KQAcZjS1YqNujL9sohLC3iD2kWu8I0p0Athgk4lGjvner4BWegqBfuYLaPL5RveQ==}
     engines: {node: '>=22.12.0'}
 
-  '@netlify/functions@6.1.1':
-    resolution: {integrity: sha512-hTZaFcNZG+ntoAkDBRv+TMN6Nns6+mVAcMGtmXR3lCkhryxydpb2AUZDOz0zx9Zzb750R9UhoqcmfV06og9wFQ==}
+  '@netlify/functions@6.1.2':
+    resolution: {integrity: sha512-JTBCeefjypHueU+wlemiXSA69ZIaYw3dPOqOSDxLEZ7F0Pu3vZM+21GeIvJwjwbHMPKzzCpepmFSVK5YJ9AMDg==}
     engines: {node: '>=22.12.0'}
 
   '@netlify/runtime-utils@3.0.1':
     resolution: {integrity: sha512-PythjseqdFTvaTK28IiRZ/w0YOZKgyBDxiXuCNEwCBxidnKZ7najsOMtstwwzmsRtfHbmXHOB5NLaGCnvnvBTg==}
+    engines: {node: '>=22.12.0'}
+
+  '@netlify/runtime-utils@3.1.0':
+    resolution: {integrity: sha512-mzlRsXQCo9a9Y4W/jiKvPrDOgmoVu+QIsQ2Lehi7hFJD7KlvEsCucJ2i1DOgN3LpYVbo8gyrxmGZFT2Jlf6SHA==}
     engines: {node: '>=22.12.0'}
 
   '@netlify/types@3.3.1':
@@ -1946,8 +1954,8 @@ packages:
       ocache:
         optional: true
 
-  hono@4.13.26:
-    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -2862,16 +2870,22 @@ snapshots:
     dependencies:
       '@netlify/runtime-utils': 3.0.1
 
+  '@netlify/cache@4.2.2':
+    dependencies:
+      '@netlify/runtime-utils': 3.1.0
+
   '@netlify/edge-functions@4.0.4':
     dependencies:
       '@netlify/types': 3.3.1
 
-  '@netlify/functions@6.1.1':
+  '@netlify/functions@6.1.2':
     dependencies:
-      '@netlify/cache': 4.2.1
+      '@netlify/cache': 4.2.2
       '@netlify/types': 3.3.1
 
   '@netlify/runtime-utils@3.0.1': {}
+
+  '@netlify/runtime-utils@3.1.0': {}
 
   '@netlify/types@3.3.1': {}
 
@@ -3398,15 +3412,15 @@ snapshots:
 
   eventsource-parser@4.1.4: {}
 
-  evlog@2.35.1(fastify@5.12.8)(hono@4.13.26):
+  evlog@2.35.1(fastify@5.12.8)(hono@4.13.28):
     optionalDependencies:
       fastify: 5.12.8
-      hono: 4.13.26
+      hono: 4.13.28
 
-  evlog@2.37.2(fastify@5.12.8)(hono@4.13.26):
+  evlog@2.37.2(fastify@5.12.8)(hono@4.13.28):
     optionalDependencies:
       fastify: 5.12.8
-      hono: 4.13.26
+      hono: 4.13.28
 
   exsolve@1.2.0: {}
 
@@ -3498,7 +3512,7 @@ snapshots:
       crossws: 0.4.17(srvx@1.0.8)
       ocache: 0.3.1
 
-  hono@4.13.26: {}
+  hono@4.13.28: {}
 
   hookable@6.1.2: {}
 

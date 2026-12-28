@@ -4,6 +4,7 @@ import type { ForgeProvider } from "forges"
 import {
   createForges,
   ForbiddenError,
+  ForgeApiError,
   ForgeNetworkError,
   ForgeTimeoutError,
   github as githubForge,
@@ -23,7 +24,7 @@ import * as v from "valibot"
 
 const direct = fakeForge({
   seed: {
-    repos: [{ repo: "acme/widgets", description: "Widgets" }],
+    repos: [{ repo: "acme/widgets", description: "Widgets", issueTypes: ["Bug"] }],
     files: [{ repo: "acme/widgets", path: "logo.png", content: new Uint8Array([0, 255, 1]) }],
     threads: [
       { repo: "acme/widgets", kind: "issue", title: "One" },
@@ -283,6 +284,26 @@ describe("remote provider", () => {
     })
   })
 
+  it("keeps the HTTP status of errors that aren't the proxy's own", async () => {
+    const answering = (body: string) =>
+      proxyProvider({
+        url: "http://proxy.test",
+        forge: "github",
+        fetch: async () => new Response(body, { status: 504 }),
+      })
+    for (const [body, message] of [
+      ["<h1>Gateway Timeout</h1>", "The proxy answered 504"],
+      ['{"error":{"message":"Gateway Timeout"}}', "Gateway Timeout"],
+    ]) {
+      await assert.rejects(answering(body).repos.get(repo), (error) => {
+        assert.ok(error instanceof ForgeApiError)
+        assert.equal(error.message, message)
+        assert.deepEqual([error.status, error.body, error.forge], [504, "", "github"])
+        return true
+      })
+    }
+  })
+
   it("reports a proxy it can't reach as ForgeNetworkError", async () => {
     const refused = new TypeError("fetch failed")
     const reset = () =>
@@ -352,6 +373,34 @@ describe("remote provider", () => {
     ]) {
       assert.throws(() => proxyProvider({ ...options, forge: "github" }), TypeError)
     }
+  })
+
+  it("clears fields on writes given undefined", async () => {
+    const { fake } = await remote("s3cret")
+    await fake.threads.setIssueType(issue, "Bug")
+    assert.equal((await direct.threads.get(issue)).issueType?.name, "Bug")
+    await fake.threads.setIssueType(issue, undefined)
+    assert.equal((await direct.threads.get(issue)).issueType, undefined)
+
+    const sent: unknown[] = []
+    const upstream = githubForge({
+      auth: { type: "token", token: "t" },
+      fetch: async (_input, init) => {
+        sent.push(await new Response(init?.body).json())
+        return Response.json({ milestone: null })
+      },
+    })
+    const server = createProxy(createForges([upstream]))
+    const github = proxyProvider({
+      url: "http://proxy.test",
+      secret: "s3cret",
+      forge: "github",
+      fetch: (url, init) => server.fetch(new Request(url, init)),
+    })
+    const ref = { ...issue, forge: "github", instance: "github.com" }
+    const thread = { ...ref, repo: { ...repo, forge: "github", instance: "github.com" } }
+    await github.threads.setMilestone(thread, undefined)
+    assert.deepEqual(sent, [{ milestone: null }])
   })
 
   it("runs synchronous helper methods locally when factories are provided", async () => {
