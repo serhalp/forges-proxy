@@ -1,7 +1,7 @@
 import type { EventHandler } from "h3"
-import { accessMode } from "../access.ts"
 import type { AccessMode } from "../access.ts"
 import type { Context } from "../context.ts"
+import { modeFor } from "../context.ts"
 import { manifest } from "../manifest.ts"
 import { cachedResponse } from "../response.ts"
 import { responseTags } from "../tags.ts"
@@ -19,7 +19,7 @@ const STATUS: Record<Status, { label: string; rank: number }> = {
 /** What a person opening the proxy in a browser sees: what it is, what it serves, where to go next. */
 export function landingRoute(context: Context): EventHandler {
   return (event) => {
-    const mode = accessMode(context.env)
+    const mode = modeFor(context)
     // A private instance doesn't show how it's configured to visitors without the secret.
     const providers = mode === "public" ? context.forges().providers : []
     const rows = [

@@ -93,7 +93,8 @@ GitHub, GitLab, Codeberg, gitea.com, Bitbucket, Gitee, Cursor Origin, Pushin, Gi
 Upstream). Tangled is excluded because its reads fetch hosts specified in caller arguments, which
 would create an SSRF risk without an egress allowlist. All demos enable `anonymousForges`.
 
-You must set either `FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
+Unless you [authenticate callers yourself](#authenticate-callers-yourself), you must set either
+`FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
 
 - `FORGES_PROXY_SECRET`: runs a private instance. All endpoints except `/` (the landing page),
   `/llms.txt`, `/_docs`, `/openapi.json`, and `/webhooks/*` require
@@ -104,6 +105,52 @@ You must set either `FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
   account verbs, and privileged reads (security alerts, collaborators, branch rules, CI logs, asset
   downloads) are disabled. Any forge tokens configured on a public instance must be scoped to public
   data only (for example, a fine-grained GitHub token with public-only access).
+
+### Authenticate callers yourself
+
+To give each caller their own credentials, pass `authenticate` to `createServer()` instead of
+setting an access mode. It maps a request to a caller and the `Forges` registry to serve them:
+
+```ts
+import { createServer } from "@forges-proxy/server"
+import { findUser } from "./users.ts"
+
+export default createServer({
+  authenticate: async (request) => {
+    const user = await findUser(request.headers.get("authorization"))
+    if (!user) return undefined
+    return {
+      caller: user.id,
+      // For example, `createForges([github({ auth: { type: "token", token } })])`.
+      forges: user.forges,
+      allow: ({ write }) => !write || user.canWrite || "Your key is read-only",
+    }
+  },
+})
+```
+
+- `undefined` answers `401`, and a thrown error `500`. The proxy never falls back to credentials in
+  `FORGES_*` variables, which then only serve webhooks.
+- `caller` is a stable ID. It's logged, so it must not be a secret. A cursor's `nextUrl` only works
+  for the caller, verb, and arguments it was issued for.
+- `forges` must only hold credentials this caller may use. Build it once per caller and reuse it, as
+  it caches capabilities and rate limits. The `fetch` and `anonymousForges` options don't apply to
+  it, so pass any custom `fetch` to its providers.
+- `allow` is optional, and can be async. It's called with `{ forge, instance, verb, write, args }`
+  before every verb and `sources.stream`. `true` lets the call through, `false` answers `403`, and a
+  string answers `403` with that message. A thrown error answers `500`. An open stream isn't checked
+  again, so it outlives a revoked permission until it disconnects.
+- All verbs are routed except `installations.*`, which would list every installation of a GitHub
+  App.
+- `@forges-proxy/client` sends its `secret` option as `Authorization: Bearer <secret>`, so callers
+  can pass their own key there.
+- Read credentials from a header rather than a cookie: the proxy allows requests from any website,
+  and browsers can attach cookies to those.
+
+Set `FORGES_PROXY_CURSOR_SECRET` to a long random string shared by all server instances. Without it,
+the next page only loads from the instance that served the previous one, so the proxy logs an error
+on startup. Public instances use it too, if set, instead of deriving a key from `FORGES_*`
+credentials.
 
 ## HTTP API
 
@@ -141,17 +188,18 @@ options.
 
 Listing endpoints return a single page (`{ items, cursor }`). Pass `cursor` back in the options
 argument to fetch the next page. The proxy rejects a `cursor.nextUrl` that isn't under the base URL
-of the forge's API with `400`. On public instances with authenticated providers, it also HMAC-signs
-`cursor.nextUrl` and rejects unsigned or tampered URLs. Elsewhere, callers can still point it at any
-path of that API.
+of the forge's API with `400`. On public instances with authenticated providers, and on instances
+that authenticate callers themselves, it also HMAC-signs `cursor.nextUrl` and rejects unsigned or
+tampered URLs. Elsewhere, callers can still point it at any path of that API.
 
 When a forge rate-limits a request, the proxy returns a `429` with `Retry-After`, which defaults to
 60 seconds when the forge gives no reset time.
 
 The proxy also answers `429` when the first page of a feed (`repos.events`, `users.events`,
 `notifications.list`) is read again sooner than GitHub allows, whichever caller of that server
-instance read it last. Wait, or pass `force: true` in the options. Callers that pass `cursor.etag`
-get an empty page with `throttled: true` instead.
+instance read it last (with `authenticate`, whichever caller of the same `Forges` registry). Wait,
+or pass `force: true` in the options. Callers that pass `cursor.etag` get an empty page with
+`throttled: true` instead.
 
 ```sh
 curl -G https://forges.example.com/github/github.com/repos.get \
@@ -303,10 +351,10 @@ By default, the server only logs unhandled errors, skipped providers, and `purge
 failures to `console.error`. Requests that the caller aborts before a response is ready are not
 errors; where the platform reports aborts, request logs show them with status `499`. Pass a `logger`
 object (`{ error(event), info?(event) }`) to `createServer()` to route error logs and emit a
-structured `info` log on every request (`{ message: "request", method, path, status, durationMs }`).
-`console`, pino, and [evlog](https://evlog.dev)'s `log` all match this interface. Pass the logger
-object itself rather than unbound methods so `this` is preserved. Requests served directly by the
-CDN do not reach the server and are not logged.
+structured `info` log on every request (`{ message: "request", method, path, status, durationMs }`,
+plus `caller` with `authenticate`). `console`, pino, and [evlog](https://evlog.dev)'s `log` all
+match this interface. Pass the logger object itself rather than unbound methods so `this` is
+preserved. Requests served directly by the CDN do not reach the server and are not logged.
 
 ## Operations manifest
 

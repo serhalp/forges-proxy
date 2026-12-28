@@ -1,7 +1,7 @@
 import type { ForgeCapabilities, ForgeProvider } from "forges"
 import type { EventHandler } from "h3"
-import { accessMode } from "../access.ts"
 import type { Context } from "../context.ts"
+import { forgesFor, modeFor } from "../context.ts"
 import { manifest } from "../manifest.ts"
 import { providerSets } from "../providers.ts"
 import { cachedResponse } from "../response.ts"
@@ -37,8 +37,8 @@ export function metaRoute(context: Context): EventHandler {
     return entry.capabilities
   }
   return async (event) => {
-    const mode = accessMode(context.env)
-    const { providers } = context.forges()
+    const mode = modeFor(context)
+    const { providers } = forgesFor(context, event.req)
     const capabilities = await Promise.all(providers.map(capabilitiesOf))
     const body = {
       mode,
@@ -52,7 +52,7 @@ export function metaRoute(context: Context): EventHandler {
         capabilities: capabilities[index],
       })),
       verbs: Object.entries(manifest.verbs)
-        .filter(([name, verb]) => isRouted(name, verb, mode))
+        .filter(([name, verb]) => isRouted(name, verb, mode, !!context.authenticate))
         .map(([name, verb]) => ({
           name,
           write: verb.write,
@@ -69,7 +69,9 @@ export function metaRoute(context: Context): EventHandler {
           options: 0,
         }),
       // Only expose skipped provider diagnostics on authenticated private instances.
-      ...(mode === "private" ? { skipped: skippedProviders(context) } : {}),
+      ...(mode === "private" && !context.authenticate
+        ? { skipped: skippedProviders(context) }
+        : {}),
     }
     // Cache `GET /_meta` on public instances since `discoverProviders()` fetches it on startup.
     return cachedResponse(event.req, JSON.stringify(body), {

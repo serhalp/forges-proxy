@@ -1,6 +1,6 @@
 import type { EventHandler } from "h3"
-import { accessMode } from "../access.ts"
 import type { Context } from "../context.ts"
+import { modeFor } from "../context.ts"
 import { accessNote, CALLING, CLIENT_URL, forgeName, SOURCE_URL, SUMMARY } from "../copy.ts"
 import { cachedResponse } from "../response.ts"
 import { responseTags } from "../tags.ts"
@@ -8,7 +8,7 @@ import { responseTags } from "../tags.ts"
 /** The proxy in the llms.txt format (https://llmstxt.org), for agents. */
 export function llmsRoute(context: Context): EventHandler {
   return (event) => {
-    const mode = accessMode(context.env)
+    const mode = modeFor(context)
     // A private instance doesn't show how it's configured to callers without the secret.
     const providers = mode === "public" ? context.forges().providers : []
     const forges = providers.map(
@@ -18,7 +18,7 @@ export function llmsRoute(context: Context): EventHandler {
     const body = [
       "# forges-proxy",
       `> ${SUMMARY}`,
-      accessNote(mode),
+      accessNote(mode, !!context.authenticate),
       CALLING,
       `For example:\n\n\`\`\`sh\ncurl -G ${new URL("github/github.com/repos.get", event.url)} \\\n  --data-urlencode 'args=[{"forge":"github","instance":"github.com","owner":"danielroe","name":"forges"}]'\n\`\`\``,
       "## Docs",

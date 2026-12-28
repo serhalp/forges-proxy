@@ -43,8 +43,8 @@ project is experimental and may eventually move into the `forges` monorepo.
   can. A `rateLimit` hook backed by the platform's limiter or KV store would reopen
   [Rate limiting is the platform's job](ARCHITECTURE.md#rate-limiting-is-the-platforms-job).
 - **MCP server package** exposing read verbs as tools.
-- **Multi-caller auth and per-caller credentials**: two questions, authenticating the caller and
-  choosing which upstream credential to use.
+- **Ready-made `authenticate` functions**, for the cases that the
+  [hook](ARCHITECTURE.md#per-caller-credentials-through-a-hook) leaves to each deployment:
   - Non-JS services can pass their own forge token or use scoped proxy API keys.
   - Internal tools, bots, and CI want proxy-held credentials gated by scoped keys or CI OIDC tokens.
   - Sandboxes need short-lived, scoped proxy tokens without direct forge tokens.

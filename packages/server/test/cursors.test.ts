@@ -77,6 +77,14 @@ describe("cursors", () => {
       assert.match(await response.text(), /nextUrl/)
       assert.equal(fetched.length, 1)
     })
+
+    it("signs with FORGES_PROXY_CURSOR_SECRET instead of the credentials when set", async () => {
+      const shared = { ...env, FORGES_PROXY_CURSOR_SECRET: "k" }
+      const { cursor } = v.parse(Page, await (await proxy(shared).contributors()).json())
+      const rotated = proxy({ ...shared, FORGES_GITHUB_TOKEN: "other" })
+      assert.equal((await rotated.contributors({ cursor })).status, 200)
+      assert.equal((await proxy(env).contributors({ cursor })).status, 400)
+    })
   })
 
   describe("with a nextUrl outside the forge's API", () => {
