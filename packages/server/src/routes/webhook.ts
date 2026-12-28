@@ -26,10 +26,7 @@ export function webhookRoute(context: Context): EventHandler {
     } catch (error) {
       return errorResponse(error, context.logger)
     }
-    const tags = purgeTags(events)
-    if (context.purge && tags.length) {
-      await context.purge(tags)
-    }
+    const purged = await purge(context, purgeTags(events))
     if (context.handleEvents && events.length) {
       try {
         await context.handleEvents(events, { forge, instance })
@@ -39,6 +36,22 @@ export function webhookRoute(context: Context): EventHandler {
         return proxyError(500, "handleEvents failed")
       }
     }
-    return { purged: context.purge ? tags : [] }
+    // A failed purge still answers 200: entries expire by age, and a redelivery would repeat `handleEvents`.
+    return purged ? { purged } : { purged: [], purgeFailed: true }
+  }
+}
+
+/** Purges `tags` and returns those purged, or `undefined` if the purge failed. */
+async function purge(context: Context, tags: string[]): Promise<string[] | undefined> {
+  // Private instances' responses are never cached.
+  if (!context.purge || !tags.length || context.env.FORGES_PROXY_SECRET) {
+    return []
+  }
+  try {
+    await context.purge(tags)
+    return tags
+  } catch (error) {
+    context.logger.error({ message: "purge failed", tags, error })
+    return undefined
   }
 }

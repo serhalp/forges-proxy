@@ -235,7 +235,9 @@ forward normalized events to your code.
 Without webhooks, cached public reads expire via TTL (`max-age=60, stale-while-revalidate=600`).
 When you configure `purge` in `createServer()` (as in the Netlify Functions and Netlify Server
 demos), each verified webhook delivery purges the cache tags for every repository affected by the
-delivery.
+delivery. Private instances never purge, as their responses are not cached. If `purge` fails, the
+proxy logs the error, still calls `handleEvents`, and answers `200` with
+`{ "purged": [], "purgeFailed": true }`; the affected entries expire via TTL.
 
 If you also pass `handleEvents`, the proxy calls it after purging with the normalized
 [`ForgeEvent`s](https://forges.link/concepts/events) and the `{ forge, instance }` source:
@@ -280,9 +282,9 @@ an upstream HTTP cache beneath the provider, pass a custom `fetch` implementatio
 
 ## Logging
 
-By default, the server only logs unhandled errors and `handleEvents` failures to `console.error`.
-Pass a `logger` object (`{ error(event), info?(event) }`) to `createServer()` to route error logs
-and emit a structured `info` log on every request
+By default, the server only logs unhandled errors and `purge` and `handleEvents` failures to
+`console.error`. Pass a `logger` object (`{ error(event), info?(event) }`) to `createServer()` to
+route error logs and emit a structured `info` log on every request
 (`{ message: "request", method, path, status, durationMs }`). `console`, pino, and
 [evlog](https://evlog.dev)'s `log` all match this interface. Pass the logger object itself rather
 than unbound methods so `this` is preserved. Requests served directly by the CDN do not reach the
