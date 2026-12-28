@@ -318,6 +318,41 @@ describe("x-content-type-options", () => {
   })
 })
 
+describe("cacheable pages", () => {
+  env({ FORGES_PROXY_PUBLIC: "1" })
+
+  // `checks.list` returns a page but is not a `listing` verb.
+  for (const [verb, args] of [
+    ["threads.list", [repo]],
+    ["checks.list", [repo, "main"]],
+  ] as const) {
+    it(`omit the rate-limit budget from ${verb}, so an unchanged page keeps its ETag`, async (t) => {
+      t.after(() => factory.setRateLimit(undefined))
+      const etags = []
+      for (const limit of [10, 20]) {
+        factory.setRateLimit({ limit })
+        const response = await read(verb, [...args])
+        assert.equal(response.status, 200)
+        etags.push(response.headers.get("etag"))
+        assert.equal("rateLimit" in v.parse(v.looseObject({}), await response.json()), false)
+      }
+      assert.ok(etags[0])
+      assert.equal(etags[0], etags[1])
+    })
+  }
+})
+
+describe("private listings", () => {
+  env({ FORGES_PROXY_SECRET: "s" })
+
+  it("keep the rate-limit budget", async (t) => {
+    t.after(() => factory.setRateLimit(undefined))
+    factory.setRateLimit({ limit: 10 })
+    const response = await read("threads.list", [repo], { authorization: "Bearer s" })
+    assert.ok("rateLimit" in v.parse(v.looseObject({}), await response.json()))
+  })
+})
+
 describe("dispatch", () => {
   env({ FORGES_PROXY_SECRET: "s3cret" })
   const authorization = { authorization: "Bearer s3cret" }

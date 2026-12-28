@@ -222,9 +222,9 @@ original `ForgeError` subclasses. Unrouted verbs reject with `UnsupportedOperati
   In serverless deployments, each instance tracks budgets independently.
 - Authenticated budgets belong to the proxy's forge token/installation and are shared across all
   callers. Anonymous budgets are typically tied to the server instance's egress IP.
-- On public instances, cacheable read responses omit the `forges-rate-limits` header so the CDN does
-  not serve stale budgets; `rateLimits()` only updates on error responses. Query `GET /_status` for
-  current budgets.
+- On public instances, cacheable read responses omit the `forges-rate-limits` header and the
+  `rateLimit` of a page, so the CDN does not serve stale budgets; `rateLimits()` only updates on
+  error responses. Query `GET /_status` for current budgets.
 - Secondary rate limits that forges do not report via response headers are not included.
 
 ## Webhooks
