@@ -136,6 +136,9 @@ Listing endpoints return a single page (`{ items, cursor }`). Pass `cursor` back
 argument to fetch the next page. On public instances with authenticated providers, the proxy
 HMAC-signs `cursor.nextUrl` and rejects unsigned or tampered URLs.
 
+When a forge rate-limits a request, the proxy returns a `429` with `Retry-After`, which defaults to
+60 seconds when the forge gives no reset time.
+
 ```sh
 curl -G https://forges.example.com/github/github.com/repos.get \
   --data-urlencode 'args=[{"forge":"github","instance":"github.com","owner":"danielroe","name":"forges"}]'

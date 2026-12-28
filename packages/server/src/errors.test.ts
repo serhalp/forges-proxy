@@ -70,6 +70,17 @@ describe("errorResponse", () => {
     )
   })
 
+  it("defaults Retry-After to a minute on every 429 without a reset time", () => {
+    for (const error of [
+      new RateLimitedError("Slow down", 403, "", context),
+      new ForgeApiError("Slow down", 429, "", context),
+    ]) {
+      const response = errorResponse(error, silent)
+      assert.equal(response.status, 429)
+      assert.equal(response.headers.get("retry-after"), "60")
+    }
+  })
+
   it("maps UnsupportedOperationError to 501 and UnknownForgeError to 404", () => {
     assert.equal(errorResponse(new UnsupportedOperationError("No", context), silent).status, 501)
     assert.equal(errorResponse(new UnknownForgeError("No", context), silent).status, 404)

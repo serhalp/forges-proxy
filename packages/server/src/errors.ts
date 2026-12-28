@@ -62,6 +62,12 @@ export function proxyError(
 function json(status: number, error: object, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(encode({ error })), {
     status,
-    headers: { "content-type": "application/json", "cache-control": "no-store", ...headers },
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      // For a 429 that doesn't say when to retry. GitHub asks for at least a minute.
+      ...(status === 429 ? { "retry-after": "60" } : {}),
+      ...headers,
+    },
   })
 }
