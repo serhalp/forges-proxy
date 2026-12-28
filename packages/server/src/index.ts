@@ -3,7 +3,7 @@ import type { H3Event } from "h3"
 import { H3, handleCors } from "h3"
 import { auth } from "./auth.ts"
 import { cursorKey as signingKey } from "./cursors.ts"
-import { proxyError } from "./errors.ts"
+import { abortedResponse, isAbort, proxyError } from "./errors.ts"
 import type { CdnHeaders, Env, HandleEvents, Logger, Purge } from "./context.ts"
 import { providers } from "./providers.ts"
 import { standardCdnHeaders } from "./response.ts"
@@ -110,9 +110,10 @@ export function createServer(options: ServerOptions = {}): Server {
       })
     },
     // h3 errors bypass route middleware, so attach `Access-Control-Allow-Origin` explicitly for browser callers.
-    onError: (error) => {
+    onError: (error, event) => {
       const cors = { "access-control-allow-origin": CORS.origin }
       if (!error.unhandled) return proxyError(error.status, error.message, cors)
+      if (isAbort(error.cause, event.req.signal)) return abortedResponse()
       logger.error({ message: "Unhandled error", error })
       return proxyError(500, "Internal error", cors)
     },
