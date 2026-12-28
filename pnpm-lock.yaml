@@ -173,8 +173,8 @@ importers:
         specifier: workspace:*
         version: link:packages/server
       '@types/node':
-        specifier: 26.6.11
-        version: 26.6.11
+        specifier: 26.6.12
+        version: 26.6.12
       evlog:
         specifier: 2.37.2
         version: 2.37.2(fastify@5.12.8)(hono@4.13.26)
@@ -214,10 +214,10 @@ importers:
     devDependencies:
       cf:
         specifier: 1.0.0-beta.28
-        version: 1.0.0-beta.28(@types/node@26.6.11)
+        version: 1.0.0-beta.28(@types/node@26.6.12)
       wrangler:
         specifier: 4.158.0
-        version: 4.158.0(@types/node@26.6.11)
+        version: 4.158.0(@types/node@26.6.12)
 
   demos/docker:
     dependencies:
@@ -1454,8 +1454,8 @@ packages:
   '@tybys/wasm-util@0.10.4':
     resolution: {integrity: sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@typescript/typescript-aix-ppc64@7.0.2':
     resolution: {integrity: sha512-MTKKkWB7p/0E9xi1d1tHtZ5PiLkGEMIq88pK2CubZjOsLtYTLqhgIgi6zepFa+9GHZ6h05NMCkQxGKiPXMxXtQ==}
@@ -1896,19 +1896,6 @@ packages:
   get-tsconfig@5.0.0-beta.6:
     resolution: {integrity: sha512-X6fBC0pmImC70gvX2zm56go9hx0MyoGVdG0tUCkg/D+Xnh5TJsOZ7iDbOdI3PvmtrDxnu1YdDufpK2QJX1Meqw==}
     engines: {node: '>=20.20.0'}
-
-  h3@2.0.8:
-    resolution: {integrity: sha512-ENuKlF9kC6E6PrvY1PUyE0qkrnnPTIt2/v48uyEEfTVfgoiqBCE0uwwf++2XrWwT1gxjQBDLQ8PAsmZVniKvTw==}
-    engines: {node: '>=20.19.0'}
-    hasBin: true
-    peerDependencies:
-      crossws: ^0.4.12
-      ocache: '>=0.3.0'
-    peerDependenciesMeta:
-      crossws:
-        optional: true
-      ocache:
-        optional: true
 
   h3@2.1.2:
     resolution: {integrity: sha512-dg3f8qE/v9U5KORmzTo8uTpp9HdjnQkEfRrEow0V5t4gxzrLJEA1jR2A+XP4CwaVrVsYN36d02JaS/gezHttTA==}
@@ -2484,9 +2471,9 @@ snapshots:
 
   '@cloudflare/kv-asset-handler@0.5.0': {}
 
-  '@cloudflare/runtime-types@0.1.23(@types/node@26.6.11)':
+  '@cloudflare/runtime-types@0.1.23(@types/node@26.6.12)':
     dependencies:
-      miniflare: 5.20261104.0-beta(@types/node@26.6.11)
+      miniflare: 5.20261104.0-beta(@types/node@26.6.12)
       workerd: 1.20261104.1
     transitivePeerDependencies:
       - '@types/node'
@@ -3141,7 +3128,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@types/node@26.6.11':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
@@ -3247,13 +3234,13 @@ snapshots:
 
   cac@7.1.0: {}
 
-  cf@1.0.0-beta.28(@types/node@26.6.11):
+  cf@1.0.0-beta.28(@types/node@26.6.12):
     dependencies:
       '@cloudflare/build-output-utils': 0.9.10
       '@cloudflare/config': 0.30.2
-      '@cloudflare/runtime-types': 0.1.23(@types/node@26.6.11)
+      '@cloudflare/runtime-types': 0.1.23(@types/node@26.6.12)
       blake3-wasm: 2.1.5
-      miniflare: 5.20261104.0-beta(@types/node@26.6.11)
+      miniflare: 5.20261104.0-beta(@types/node@26.6.12)
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
@@ -3415,14 +3402,6 @@ snapshots:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
-  h3@2.0.8(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1):
-    dependencies:
-      rou3: 1.0.0
-      srvx: 1.0.8
-    optionalDependencies:
-      crossws: 0.4.17(srvx@1.0.8)
-      ocache: 0.3.1
-
   h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1):
     dependencies:
       rou3: 1.0.0
@@ -3474,10 +3453,10 @@ snapshots:
       process-warning: 5.1.1
       set-cookie-parser: 3.2.2
 
-  miniflare@5.20261104.0-beta(@types/node@26.6.11):
+  miniflare@5.20261104.0-beta(@types/node@26.6.12):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
-      sharp: 0.35.5(@types/node@26.6.11)
+      sharp: 0.35.5(@types/node@26.6.12)
       undici: 7.30.1
       workerd: 1.20261104.1
       ws: 8.21.0
@@ -3495,7 +3474,7 @@ snapshots:
       crossws: 0.4.17(srvx@1.0.8)
       db0: 0.4.2
       env-runner: 0.2.3
-      h3: 2.0.8(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1)
+      h3: 2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1)
       hookable: 6.1.2
       nf3: 0.3.24
       ocache: 0.3.1
@@ -3716,7 +3695,7 @@ snapshots:
 
   set-cookie-parser@3.2.2: {}
 
-  sharp@0.35.5(@types/node@26.6.11):
+  sharp@0.35.5(@types/node@26.6.12):
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
@@ -3747,7 +3726,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.5
       '@img/sharp-win32-ia32': 0.35.5
       '@img/sharp-win32-x64': 0.35.5
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   smol-toml@1.9.1: {}
 
@@ -3871,14 +3850,14 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261104.1
       '@cloudflare/workerd-windows-64': 1.20261104.1
 
-  wrangler@4.158.0(@types/node@26.6.11):
+  wrangler@4.158.0(@types/node@26.6.12):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.0
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261104.1)
       '@cspotcode/source-map-support': 0.8.1
       blake3-wasm: 2.1.5
       esbuild: 0.28.2
-      miniflare: 5.20261104.0-beta(@types/node@26.6.11)
+      miniflare: 5.20261104.0-beta(@types/node@26.6.12)
       path-to-regexp: 6.3.0
       unenv: 2.0.0-rc.24
       workerd: 1.20261104.1

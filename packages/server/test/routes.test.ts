@@ -240,6 +240,8 @@ describe("public mode", () => {
   it("blocks privileged read verbs with 501", async () => {
     assert.equal((await read("securityAlerts.list", [repo])).status, 501)
     assert.equal((await read("repos.collaborators", [repo])).status, 501)
+    assert.equal((await read("ci.log", [])).status, 501)
+    assert.equal((await read("releases.downloadAsset", [])).status, 501)
   })
 
   it("lists only public read verbs and omits skipped provider diagnostics in GET /_meta", async () => {
