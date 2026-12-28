@@ -66,6 +66,28 @@ describe("GET /:forge/:instance/sources.stream", () => {
     }
   })
 
+  it("does not log an error when the caller leaves", async (t) => {
+    const errors: unknown[] = []
+    const leaving = fake()
+    const server = createProxy(createForges([leaving]), {
+      logger: { error: (entry) => void errors.push(entry) },
+    })
+    const stopped = Promise.withResolvers<void>()
+    t.mock.method(leaving.sources, "stream", async function* (options: { signal: AbortSignal }) {
+      yield* []
+      await new Promise((resolve) => options.signal.addEventListener("abort", resolve))
+      stopped.resolve()
+      throw options.signal.reason
+    })
+    const response = await server.fetch(
+      new Request("http://proxy.test/fake/fake.test/sources.stream"),
+    )
+    await response.body!.cancel()
+    await stopped.promise
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.deepEqual(errors, [])
+  })
+
   it("returns 501 when the provider does not support sources.stream", async () => {
     const response = await app.fetch(
       new Request("http://proxy.test/fake/other.test/sources.stream"),

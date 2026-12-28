@@ -8,7 +8,7 @@ import * as v from "valibot"
 
 const factory = fake({
   seed: {
-    repos: [{ repo: "acme/widgets", description: "Widgets" }],
+    repos: [{ repo: "acme/widgets", description: "Widgets" }, { repo: "acme/日本" }],
     files: [{ repo: "acme/widgets", path: "README.md", content: "hi" }],
     threads: [
       { repo: "acme/widgets", kind: "issue", title: "Bug" },
@@ -202,6 +202,17 @@ describe("public mode", () => {
       "public, max-age=60, stale-while-revalidate=600",
     )
     assert.ok(response.headers.get("cache-tag")!.split(",").includes("fake:fake.test"))
+  })
+
+  it("serves repositories whose names a header can't hold", async () => {
+    const response = await read("repos.get", [{ ...repo, name: "日本" }])
+    assert.equal(response.status, 200)
+    assert.ok(
+      response.headers
+        .get("cache-tag")!
+        .split(",")
+        .includes("fake:fake.test/acme/%E6%97%A5%E6%9C%AC"),
+    )
   })
 
   it("uses custom cdnHeaders when configured", async () => {
