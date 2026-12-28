@@ -12,6 +12,8 @@ export function accessNote(mode: AccessMode): string {
 
 export const CALLING = `\`GET /{forge}/{instance}/{verb}?args=<json array>\` calls a read verb, and \`POST\` with \`{ "args": [...] }\` calls a write verb. \`args\` is a JSON array of positional arguments matching the \`ForgeProvider\` method signature, validated against the operation schema. Use \`null\` to skip an optional positional argument. Binary values are encoded as \`{ "$bytes": "<base64>" }\` and dates as \`{ "$date": "<ISO 8601>" }\`.
 
+A write with an unknown key in its options or input is rejected with a 400. Reads ignore unknown options.
+
 Listing endpoints return a single page (\`{ items, cursor }\`). Pass \`cursor\` back in the options argument to fetch the next page.`
 
 export const CLIENT_URL = "https://npmx.dev/package/@forges-proxy/client"
