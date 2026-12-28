@@ -6,7 +6,7 @@ import { getRouterParams } from "h3"
 import { accessMode } from "../access.ts"
 import { readArgs } from "../args.ts"
 import type { Context } from "../context.ts"
-import { signPage, signsCursors, unsignedCursor } from "../cursors.ts"
+import { foreignCursor, signPage, signsCursors, unsignedCursor } from "../cursors.ts"
 import { abortedResponse, errorResponse, isAbort, proxyError } from "../errors.ts"
 import { isCacheable, resultResponse } from "../response.ts"
 import { responseTags } from "../tags.ts"
@@ -64,9 +64,11 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
     }
     const scope = `${forge}:${instance}`
     const key = signsCursors(mode, provider) ? await context.cursorKey() : undefined
-    const unsigned = key && (await unsignedCursor(verb, read.args, key, scope))
-    if (unsigned) {
-      return proxyError(400, unsigned)
+    const badCursor =
+      foreignCursor(verb, read.args, provider) ??
+      (key && (await unsignedCursor(verb, read.args, key, scope)))
+    if (badCursor) {
+      return proxyError(400, badCursor)
     }
 
     let result: unknown
