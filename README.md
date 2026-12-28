@@ -269,7 +269,8 @@ slow work to a queue or `waitUntil`.
    `/webhooks/github/github.com`) with a JSON payload and the same secret. Subscribing to all events
    ensures all repository changes purge the cache.
 3. Verify in the forge's delivery log: valid deliveries return `200` with `{ "purged": [...] }`,
-   invalid signatures return `401`, and unconfigured providers return `404`.
+   invalid signatures return `401`, unconfigured providers return `404`, and deliveries over
+   `maxWebhookBytes` (25 MB by default) return `413`.
 
 Webhook endpoints do not use `FORGES_PROXY_SECRET`; deliveries are authenticated using the forge's
 webhook signature. See the `forges` [webhooks guide](https://forges.link/guides/webhooks) and

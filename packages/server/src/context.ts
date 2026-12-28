@@ -32,6 +32,7 @@ export interface Context {
   cursorKey: () => Promise<CryptoKey>
   purge?: Purge
   handleEvents?: HandleEvents
+  maxWebhookBytes: number
   cdnHeaders: CdnHeaders
   logger: Logger
 }
