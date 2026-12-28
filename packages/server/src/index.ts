@@ -84,14 +84,17 @@ export function createServer(options: ServerOptions = {}): Server {
     // Suppress h3's default `console.error` so unhandled exceptions route only to `logger`.
     silent: true,
     onRequest: (event) => void started.set(event, performance.now()),
-    onResponse: (response, event) =>
+    onResponse: (response, event) => {
+      // Bodies carry forge content, which a browser must not sniff into a script or page.
+      response.headers.set("x-content-type-options", "nosniff")
       logger.info?.({
         message: "request",
         method: event.req.method,
         path: event.url.pathname,
         status: response.status,
         durationMs: Math.round(performance.now() - (started.get(event) ?? performance.now())),
-      }),
+      })
+    },
     // h3 errors bypass route middleware, so attach `Access-Control-Allow-Origin` explicitly for browser callers.
     onError: (error) => {
       const cors = { "access-control-allow-origin": CORS.origin }
