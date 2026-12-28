@@ -20,11 +20,11 @@ function proxy(env: Env, headers: HeadersInit = {}) {
       })
     },
   })
-  const contributors = (options?: object) =>
+  const contributors = (options?: object, source = repo) =>
     server.fetch(
       new Request(
-        `http://proxy.test/github/github.com/repos.contributors?args=${encodeURIComponent(
-          JSON.stringify(options ? [repo, options] : [repo]),
+        `http://proxy.test/${source.forge}/${source.instance}/repos.contributors?args=${encodeURIComponent(
+          JSON.stringify(options ? [source, options] : [source]),
         )}`,
         { headers },
       ),
@@ -64,6 +64,16 @@ describe("cursors", () => {
       const { cursor } = v.parse(Page, await (await proxy(env).contributors()).json())
       const other = proxy({ ...env, FORGES_GITHUB_TOKEN: "other" })
       assert.equal((await other.contributors({ cursor })).status, 400)
+    })
+
+    it("rejects cursors signed for another provider", async () => {
+      const { fetched, contributors } = proxy({ ...env, FORGES_GITLAB_TOKEN: "t" })
+      const { cursor } = v.parse(Page, await (await contributors()).json())
+      const gitlab = { ...repo, forge: "gitlab", instance: "gitlab.com" }
+      const response = await contributors({ cursor }, gitlab)
+      assert.equal(response.status, 400)
+      assert.match(await response.text(), /nextUrl/)
+      assert.equal(fetched.length, 1)
     })
   })
 
