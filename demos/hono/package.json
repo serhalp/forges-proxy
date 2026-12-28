@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@forges-proxy/server": "^0.1.0-alpha.0",
-    "hono": "4.13.17",
+    "hono": "4.13.26",
     "srvx": "1.0.8"
   }
 }
