@@ -6,7 +6,7 @@ export const SUMMARY =
 
 export function accessNote(mode: AccessMode): string {
   return mode === "public"
-    ? "This is a public, read-only instance: it routes no write or account verbs, nor reads that need elevated access."
+    ? "This is a public, read-only instance: it routes no write or account verbs, reads that need elevated access, CI logs, or asset downloads."
     : "Send the proxy secret as `Authorization: Bearer <secret>`."
 }
 
