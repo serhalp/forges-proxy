@@ -341,7 +341,7 @@ importers:
     dependencies:
       '@cfworker/json-schema':
         specifier: ^4.1.6
-        version: 4.1.6
+        version: 4.1.9
       forges:
         specifier: ^0.4.1
         version: 0.4.1
@@ -361,8 +361,8 @@ importers:
 
 packages:
 
-  '@cfworker/json-schema@4.1.6':
-    resolution: {integrity: sha512-YzVGTHXf4bzlyAL5KAvHYCdNbbt6zM5cYkAgxqxQPDQM6aZ4ShIIN5yJ+6q7YeonnevxT8k/LmD2tJi/jOiKkg==}
+  '@cfworker/json-schema@4.1.9':
+    resolution: {integrity: sha512-H7IlKgkw7PsiKYpvVEPPZgQAv7kEKuobC4LWVdOW3REgcedGVx214jIwIOWlLSIrKl7497rUlr8upIZG5YqPRQ==}
 
   '@cloudflare/build-output-utils@0.9.10':
     resolution: {integrity: sha512-9F6RSV0FJnF0zQLIoMVgxc0ub57FrZBGKZ8oUQHyVAbbjodlcIHk0BF5fd3B89N/Y4cE+FSqzWfpq3RzFy3tjA==}
@@ -2446,7 +2446,7 @@ packages:
 
 snapshots:
 
-  '@cfworker/json-schema@4.1.6': {}
+  '@cfworker/json-schema@4.1.9': {}
 
   '@cloudflare/build-output-utils@0.9.10':
     dependencies:
