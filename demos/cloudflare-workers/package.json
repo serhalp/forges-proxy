@@ -6,6 +6,7 @@
     "build": "cf build",
     "deploy": "cf deploy",
     "dev": "cf dev",
+    "preview": "cf workers versions create",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
