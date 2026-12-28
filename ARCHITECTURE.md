@@ -27,6 +27,7 @@ client ──▶ CDN ──▶ auth middleware ──▶ verb route ──▶ fo
   deployment's `purge` hook on public instances, and awaits `handleEvents`. If `handleEvents`
   throws, the route returns `500` so the failure is visible in the forge's webhook delivery log. A
   failed purge is only logged: entries expire anyway, and a redelivery would repeat `handleEvents`.
+  The body has to be buffered before its signature can be checked, so `maxWebhookBytes` caps it.
 - **Operations manifest** (`packages/server/src/manifest.ts`): Re-exports routable verbs and model
   schemas from `forges/schema`. Drives routing, argument validation, `AbortSignal` injection,
   `GET /_meta`, `/openapi.json`, and `/_docs`.
