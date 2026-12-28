@@ -4,6 +4,8 @@ import type { ForgeProvider } from "forges"
 import {
   createForges,
   ForbiddenError,
+  ForgeNetworkError,
+  ForgeTimeoutError,
   github as githubForge,
   NotFoundError,
   RateLimitedError,
@@ -140,7 +142,11 @@ describe("discoverProviders", () => {
       })
     await assert.rejects(
       discoverProviders({ url: "http://proxy.test", fetch: stalls, timeout: 10 }),
-      { name: "TimeoutError" },
+      (error) => {
+        assert.ok(error instanceof ForgeTimeoutError)
+        assert.equal(error.timeout, 10)
+        return true
+      },
     )
   })
 
@@ -277,6 +283,77 @@ describe("remote provider", () => {
     })
   })
 
+  it("reports a proxy it can't reach as ForgeNetworkError", async () => {
+    const refused = new TypeError("fetch failed")
+    const reset = () =>
+      new ReadableStream({ start: (stream) => stream.error(new TypeError("terminated")) })
+    for (const failing of [
+      () => Promise.reject(refused),
+      async () => new Response(reset(), { headers: { "content-type": "application/json" } }),
+    ]) {
+      const options = { url: "http://proxy.test", fetch: failing }
+      const provider = proxyProvider({ ...options, forge: "github" })
+      for (const attempt of [
+        fetchProxyMeta(options),
+        provider.repos.get(repo),
+        provider.threads.createComment(issue, "x"),
+        provider.refreshCapabilities(),
+      ]) {
+        await assert.rejects(attempt, (error) => {
+          assert.ok(error instanceof ForgeNetworkError)
+          assert.ok(error.cause instanceof TypeError)
+          return true
+        })
+      }
+    }
+  })
+
+  it("rejects with the caller's own reason when the caller aborts", async () => {
+    const { fake } = await remote("s3cret")
+    const reason = new DOMException("The caller's own deadline", "TimeoutError")
+    await assert.rejects(
+      fake.repos.get(repo, { signal: AbortSignal.abort(reason) }),
+      (error) => error === reason,
+    )
+  })
+
+  it("rejects with the caller's reason when the caller aborts while the body is read", async () => {
+    const controller = new AbortController()
+    const reason = new Error("Enough")
+    const provider = proxyProvider({
+      url: "http://proxy.test",
+      forge: "github",
+      fetch: async (_url, init) => {
+        const body = new TransformStream()
+        init?.signal?.addEventListener("abort", () => void body.writable.abort(reason))
+        setImmediate(() => controller.abort(reason))
+        return new Response(body.readable)
+      },
+    })
+    await assert.rejects(
+      provider.repos.get(repo, { signal: controller.signal }),
+      (error) => error === reason,
+    )
+  })
+
+  it("doesn't report a body that isn't JSON as a network failure", async () => {
+    const provider = proxyProvider({
+      url: "http://proxy.test",
+      forge: "github",
+      fetch: async () => new Response("<html>"),
+    })
+    await assert.rejects(provider.repos.get(repo), SyntaxError)
+  })
+
+  it("throws on an unusable URL or secret up front", () => {
+    for (const options of [
+      { url: "http://user:password@proxy.test" },
+      { url: "http://proxy.test", secret: "two\nlines" },
+    ]) {
+      assert.throws(() => proxyProvider({ ...options, forge: "github" }), TypeError)
+    }
+  })
+
   it("runs synchronous helper methods locally when factories are provided", async () => {
     const { github } = await remote("s3cret")
     const ref = { forge: "github", instance: "github.com", owner: "acme", name: "widgets" }
@@ -382,6 +459,45 @@ describe("remote event stream", () => {
     } finally {
       direct.online()
     }
+  })
+
+  it("throws StreamClosedError with the last cursor when the connection breaks", async () => {
+    let connections = 0
+    const provider = proxyProvider({
+      url: "http://proxy.test",
+      forge: "github",
+      fetch: async () => {
+        if (connections++) throw new TypeError("fetch failed")
+        const chunks = [new TextEncoder().encode('id: 7\ndata: {"kind":"push"}\n\n')]
+        return new Response(
+          new ReadableStream({
+            pull(stream) {
+              const chunk = chunks.shift()
+              if (chunk) stream.enqueue(chunk)
+              else stream.error(new TypeError("terminated"))
+            },
+          }),
+        )
+      },
+    })
+    const items = provider.sources.stream()[Symbol.asyncIterator]()
+    assert.equal((await items.next()).value?.cursor, "7")
+    await assert.rejects(items.next(), { name: "StreamClosedError", cursor: "7" })
+    await assert.rejects(provider.sources.stream({ cursor: "7" })[Symbol.asyncIterator]().next(), {
+      name: "StreamClosedError",
+      cursor: "7",
+    })
+  })
+
+  it("doesn't report a malformed event as a resumable break", async () => {
+    const provider = proxyProvider({
+      url: "http://proxy.test",
+      forge: "github",
+      fetch: async () => new Response('id: 7\ndata: {"kind":"push"}\n\nid: 8\ndata: {oops\n\n'),
+    })
+    const items = provider.sources.stream()[Symbol.asyncIterator]()
+    assert.equal((await items.next()).value?.cursor, "7")
+    await assert.rejects(items.next(), SyntaxError)
   })
 
   it("rejects with UnsupportedOperationError when the forge does not support streaming", async () => {

@@ -211,10 +211,11 @@ const providers = await discoverProviders({ url, secret, factories: [github] })
 
 Listings fetch one page per HTTP request whether you iterate with `for await` or call `.page()`.
 `sources.stream()` reads the SSE endpoint and throws `StreamClosedError` (with the last cursor
-attached) when the connection closes so you can resume. Upstream errors are reconstructed into their
-original `ForgeError` subclasses. Unrouted verbs reject with `UnsupportedOperationError` and report
-`false` from `can()`. Call `refreshCapabilities()` to re-fetch provider capabilities from
-`GET /_meta`.
+attached) when the connection closes or breaks so you can resume. Upstream errors are reconstructed
+into their original `ForgeError` subclasses, and a proxy that can't be reached or doesn't answer in
+time rejects with `ForgeNetworkError` or `ForgeTimeoutError`, as a forge would. Unrouted verbs
+reject with `UnsupportedOperationError` and report `false` from `can()`. Call
+`refreshCapabilities()` to re-fetch provider capabilities from `GET /_meta`.
 
 `rateLimits()` returns the budgets attached to the provider's most recent response. Note that:
 
