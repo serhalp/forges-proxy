@@ -3,6 +3,7 @@ import { accessMode } from "../access.ts"
 import type { Context } from "../context.ts"
 import { accessNote, CALLING, CLIENT_URL, forgeName, SOURCE_URL, SUMMARY } from "../copy.ts"
 import { cachedResponse } from "../response.ts"
+import { responseTags } from "../tags.ts"
 
 /** The proxy in the llms.txt format (https://llmstxt.org), for agents. */
 export function llmsRoute(context: Context): EventHandler {
@@ -35,7 +36,7 @@ export function llmsRoute(context: Context): EventHandler {
     ].join("\n\n")
     return cachedResponse(event.req, `${body}\n`, {
       mode,
-      tags: providers.map((provider) => `${provider.forge}:${provider.instance}`),
+      tags: providers.flatMap((provider) => responseTags(provider.forge, provider.instance)),
       cdnHeaders: context.cdnHeaders,
       contentType: "text/markdown; charset=utf-8",
     })

@@ -269,7 +269,8 @@ slow work to a queue or `waitUntil`.
    `/webhooks/github/github.com`) with a JSON payload and the same secret. Subscribing to all events
    ensures all repository changes purge the cache.
 3. Verify in the forge's delivery log: valid deliveries return `200` with `{ "purged": [...] }`,
-   invalid signatures return `401`, and unconfigured providers return `404`.
+   invalid signatures return `401`, unconfigured providers return `404`, and deliveries over
+   `maxWebhookBytes` (25 MB by default) return `413`.
 
 Webhook endpoints do not use `FORGES_PROXY_SECRET`; deliveries are authenticated using the forge's
 webhook signature. See the `forges` [webhooks guide](https://forges.link/guides/webhooks) and
@@ -284,12 +285,13 @@ an upstream HTTP cache beneath the provider, pass a custom `fetch` implementatio
 ## Logging
 
 By default, the server only logs unhandled errors and `purge` and `handleEvents` failures to
-`console.error`. Pass a `logger` object (`{ error(event), info?(event) }`) to `createServer()` to
-route error logs and emit a structured `info` log on every request
-(`{ message: "request", method, path, status, durationMs }`). `console`, pino, and
-[evlog](https://evlog.dev)'s `log` all match this interface. Pass the logger object itself rather
-than unbound methods so `this` is preserved. Requests served directly by the CDN do not reach the
-server and are not logged.
+`console.error`. Requests that the caller aborts before a response is ready are not errors; where
+the platform reports aborts, request logs show them with status `499`. Pass a `logger` object
+(`{ error(event), info?(event) }`) to `createServer()` to route error logs and emit a structured
+`info` log on every request (`{ message: "request", method, path, status, durationMs }`). `console`,
+pino, and [evlog](https://evlog.dev)'s `log` all match this interface. Pass the logger object itself
+rather than unbound methods so `this` is preserved. Requests served directly by the CDN do not reach
+the server and are not logged.
 
 ## Operations manifest
 

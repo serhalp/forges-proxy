@@ -4,6 +4,7 @@ import type { AccessMode } from "../access.ts"
 import type { Context } from "../context.ts"
 import { manifest } from "../manifest.ts"
 import { cachedResponse } from "../response.ts"
+import { responseTags } from "../tags.ts"
 import { CLIENT_URL, FORGE_KINDS, forgeName, SERVER_URL, SOURCE_URL } from "../copy.ts"
 import serverPackage from "../../package.json" with { type: "json" }
 
@@ -40,7 +41,7 @@ export function landingRoute(context: Context): EventHandler {
     const forges = mode === "public" ? rows.map(renderRow).join("\n") : ""
     return cachedResponse(event.req, page(mode, forges), {
       mode,
-      tags: providers.map((provider) => `${provider.forge}:${provider.instance}`),
+      tags: providers.flatMap((provider) => responseTags(provider.forge, provider.instance)),
       cdnHeaders: context.cdnHeaders,
       contentType: "text/html; charset=utf-8",
     })

@@ -24,6 +24,25 @@ describe("responseTags", () => {
     assert.deepEqual(tags, ["github:github.com"])
   })
 
+  it("doesn't walk the bytes of binary values", () => {
+    // Stands in for the per-byte entries, which would also be found if the array were walked.
+    const content = Object.assign(new Uint8Array(1), { marker: repo })
+    assert.deepEqual(responseTags("github", "github.com", { content }), ["github:github.com"])
+  })
+
+  it("percent-encodes what a header or CDN can't hold", () => {
+    const odd = { ...repo, owner: "日本 語", name: "a,b%20\ud800" }
+    const tags = responseTags("github", "github.com", odd)
+    assert.deepEqual(tags, [
+      "github:github.com",
+      "github:github.com/%E6%97%A5%E6%9C%AC%20%E8%AA%9E/a%2Cb%2520%EF%BF%BD",
+    ])
+    assert.doesNotThrow(() => new Headers({ "cache-tag": tags.join(",") }))
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const event = { kind: "comment", repo: odd, payload: {} } as unknown as ForgeEvent
+    assert.deepEqual(purgeTags([event]), tags.slice(1))
+  })
+
   it("falls back to only the instance tag when repository tags exceed MAX_REPO_TAGS", () => {
     const repos = Array.from({ length: 51 }, (_, index) => ({ ...repo, name: `r${index}` }))
     assert.deepEqual(responseTags("github", "github.com", repos), ["github:github.com"])
