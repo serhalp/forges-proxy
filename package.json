@@ -22,7 +22,7 @@
     "@forges-proxy/client": "workspace:*",
     "@forges-proxy/server": "workspace:*",
     "@types/node": "26.6.11",
-    "evlog": "2.37.1",
+    "evlog": "2.37.2",
     "forges": "0.4.1",
     "knip": "6.49.0",
     "oxfmt": "0.80.0",
