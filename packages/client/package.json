@@ -64,7 +64,7 @@
     "valibot": "^1.6.0"
   },
   "devDependencies": {
-    "forges": "0.4.1",
+    "forges": "0.4.3",
     "srvx": "1.0.8",
     "tsdown": "0.23.13"
   },
