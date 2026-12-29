@@ -1,6 +1,7 @@
 import type { FetchLike, Forges, KnownForgeKind } from "forges"
 import { createForges } from "forges"
 import { providersFromEnv } from "forges/env"
+import type { EnvProvider, FromEnvOptions } from "forges/env"
 import type { Env, Logger } from "./context.ts"
 
 // `satisfies` ensures a compile error when `forges` adds a new kind. Tangled is excluded (`false`) from
@@ -33,9 +34,13 @@ export function providers(
   options: { fetch?: FetchLike | undefined; anonymous: boolean; logger: Logger },
 ): Forges {
   const defaults = options.anonymous
-    ? KINDS.filter((kind) => !Object.keys(env).some((key) => key.startsWith(`${prefix(kind)}_`)))
+    ? KINDS.filter(
+        // `providersFromEnv()` ignores empty values, such as an optional token left blank.
+        (kind) =>
+          !Object.entries(env).some(([key, value]) => value && key.startsWith(`${prefix(kind)}_`)),
+      )
     : []
-  const entries = providersFromEnv(
+  const entries = providerSets(
     { ...env, ...Object.fromEntries(defaults.map((kind) => [`${prefix(kind)}_ENABLED`, "1"])) },
     { fetch: options.fetch },
   )
@@ -46,6 +51,30 @@ export function providers(
     }
   }
   return createForges(entries.flatMap((entry) => (entry.provider ? [entry.provider] : [])))
+}
+
+/**
+ * Reads provider sets from `env`. Sets that resolve to one instance are all skipped: `createForges()`
+ * throws on them, and picking one could act with the wrong credential.
+ */
+export function providerSets(env: Env, options?: FromEnvOptions): EnvProvider[] {
+  const entries = providersFromEnv(env, options)
+  return entries.map((entry) => {
+    const { forge, suffix, provider } = entry
+    const same = entries.filter(
+      (other) => other.forge === forge && other.provider?.instance === provider?.instance,
+    )
+    if (!provider || same.length === 1) {
+      return entry
+    }
+    const vars = `${prefix(forge)}_*`
+    const sets = same.map((other) => (other.suffix ? `${vars}_${other.suffix}` : vars)).join(", ")
+    return {
+      forge,
+      suffix,
+      skipped: `${sets} all configure ${provider.instance}; set ${prefix(forge)}_INSTANCE_<SUFFIX> to tell them apart`,
+    }
+  })
 }
 
 function prefix(kind: string): string {

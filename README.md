@@ -82,6 +82,10 @@ passing the request to `server.fetch` (Hono's `app.mount()` does this automatica
 
 Providers are configured with `FORGES_<KIND>_<FIELD>[_<SUFFIX>]` environment variables, using the
 same format as `forgesFromEnv()` (for example, `FORGES_GITHUB_TOKEN` or `FORGES_GITLAB_ENABLED=1`).
+Empty values count as unset. A suffix configures another instance of the same forge. If several sets
+resolve to the same instance (two GitHub credentials, say), the proxy logs an error and serves none
+of them until you give them distinct names with `FORGES_<KIND>_INSTANCE_<SUFFIX>`; refs and URLs
+then use those names.
 
 If you pass `createServer({ anonymousForges: true })`, any forge not configured in the environment
 that supports unauthenticated reads at its default host is also enabled anonymously (currently
@@ -299,14 +303,14 @@ A custom `fetch` replaces the one in `forges`, which on Node.js blocks requests 
 
 ## Logging
 
-By default, the server only logs unhandled errors and `purge` and `handleEvents` failures to
-`console.error`. Requests that the caller aborts before a response is ready are not errors; where
-the platform reports aborts, request logs show them with status `499`. Pass a `logger` object
-(`{ error(event), info?(event) }`) to `createServer()` to route error logs and emit a structured
-`info` log on every request (`{ message: "request", method, path, status, durationMs }`). `console`,
-pino, and [evlog](https://evlog.dev)'s `log` all match this interface. Pass the logger object itself
-rather than unbound methods so `this` is preserved. Requests served directly by the CDN do not reach
-the server and are not logged.
+By default, the server only logs unhandled errors, skipped providers, and `purge` and `handleEvents`
+failures to `console.error`. Requests that the caller aborts before a response is ready are not
+errors; where the platform reports aborts, request logs show them with status `499`. Pass a `logger`
+object (`{ error(event), info?(event) }`) to `createServer()` to route error logs and emit a
+structured `info` log on every request (`{ message: "request", method, path, status, durationMs }`).
+`console`, pino, and [evlog](https://evlog.dev)'s `log` all match this interface. Pass the logger
+object itself rather than unbound methods so `this` is preserved. Requests served directly by the
+CDN do not reach the server and are not logged.
 
 ## Operations manifest
 
