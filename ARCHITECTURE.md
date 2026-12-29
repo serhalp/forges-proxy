@@ -27,6 +27,7 @@ client ──▶ CDN ──▶ auth middleware ──▶ verb route ──▶ fo
   deployment's `purge` hook on public instances, and awaits `handleEvents`. If `handleEvents`
   throws, the route returns `500` so the failure is visible in the forge's webhook delivery log. A
   failed purge is only logged: entries expire anyway, and a redelivery would repeat `handleEvents`.
+  The body has to be buffered before its signature can be checked, so `maxWebhookBytes` caps it.
 - **Operations manifest** (`packages/server/src/manifest.ts`): Re-exports routable verbs and model
   schemas from `forges/schema`. Drives routing, argument validation, `AbortSignal` injection,
   `GET /_meta`, `/openapi.json`, and `/_docs`.
@@ -72,11 +73,14 @@ mode). Setting both or neither returns `503` so misconfigured deployments fail c
 In public mode, write verbs, account verbs, and privileged read verbs (`PRIVILEGED` in `verbs.ts`)
 are not routed; calling one returns `501` with `UnsupportedOperationError`, matching direct provider
 behavior. Any tokens configured on a public instance must be restricted to public data.
-Additionally, when a public instance uses an authenticated provider, it HMAC-signs `cursor.nextUrl`
-on outgoing listing pages and rejects unsigned `nextUrl` values on incoming requests (`cursors.ts`,
-keyed via HKDF from the configured `FORGES_*` credentials so all serverless instances derive the
-same key). This prevents callers from supplying an arbitrary forge API path in `nextUrl` and reading
-it with the proxy's token.
+
+In every mode, a `cursor.nextUrl` must be under the provider's `baseUrl`, since some `forges`
+listings fetch it unchecked. The origin isn't enough: Gitee's API shares it with its website, whose
+files anyone can write. Additionally, when a public instance uses an authenticated provider, it
+HMAC-signs `cursor.nextUrl` on outgoing listing pages and rejects unsigned `nextUrl` values on
+incoming requests (`cursors.ts`, keyed via HKDF from the configured `FORGES_*` credentials so all
+serverless instances derive the same key). This prevents callers from supplying an arbitrary forge
+API path in `nextUrl` and reading it with the proxy's token.
 
 ### RPC over `ForgeProvider` methods instead of custom REST routes
 
@@ -160,7 +164,12 @@ The wire format is additive within a version:
 
 - Outputs may gain fields and enum values (enums stay open, like `ForgeKind`). Removing, renaming,
   or changing the type of a field is breaking.
-- Inputs may gain optional arguments. A new required argument is breaking.
+- Inputs may gain optional arguments. A new required argument is breaking. An older server rejects a
+  write whose options or input model has a key it doesn't know with `400`, because the key may be a
+  safety check, such as the `sha` that a merge expects. On a read it ignores the key. Refs and other
+  models passed as arguments stay open, as callers pass back what they received. A received model is
+  not an input model, though: spreading a `Thread` into the `ThreadUpdate` of `threads.update` is
+  rejected, as most of its fields would be dropped.
 - New verbs are not breaking: a client calling one on an older proxy gets a 501
   `UnsupportedOperationError`. Removing or renaming a verb is breaking.
 - New error classes are not breaking. A new codec tag is.
