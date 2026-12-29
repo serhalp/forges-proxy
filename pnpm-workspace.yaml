@@ -6,7 +6,7 @@ allowBuilds:
   workerd: true
 linkWorkspacePackages: true
 minimumReleaseAgeExclude:
-  - forges@0.4.1
+  - forges@0.4.3
 permissions:
   tsdown:
     skills: false

@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.2.0",
-    "forges": "^0.4.1",
+    "forges": "^0.4.3",
     "h3": "^2.1.2"
   },
   "devDependencies": {
