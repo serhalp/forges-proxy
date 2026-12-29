@@ -82,3 +82,6 @@ Listings fetch one page per HTTP request, upstream errors are reconstructed into
 subclasses, and verbs not routed by the proxy reject with `UnsupportedOperationError`. When the
 proxy speaks another `forges` wire format, the client warns once; pass `versionMismatch: "throw"` to
 fail instead. `proxyProvider()` checks the wire format the proxy reports on its first response.
+
+Reading a feed again too soon rejects with `RateLimitedError`, where `forges` alone returns an empty
+`throttled` page, unless you pass `cursor.etag` or `force: true`.

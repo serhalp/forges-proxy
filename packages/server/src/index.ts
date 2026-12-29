@@ -3,7 +3,7 @@ import type { H3Event } from "h3"
 import { H3, handleCors } from "h3"
 import { auth } from "./auth.ts"
 import { cursorKey as signingKey } from "./cursors.ts"
-import { proxyError } from "./errors.ts"
+import { abortedResponse, isAbort, proxyError } from "./errors.ts"
 import type { CdnHeaders, Env, HandleEvents, Logger, Purge } from "./context.ts"
 import { providers } from "./providers.ts"
 import { standardCdnHeaders } from "./response.ts"
@@ -33,7 +33,10 @@ export interface ServerOptions {
   anonymousForges?: boolean
   /** Custom `Forges` registry to serve instead of building providers from `env`. */
   forges?: Forges
-  /** Custom `fetch` implementation passed to providers (e.g. for upstream caching). @default fetch */
+  /**
+   * Custom `fetch` implementation passed to providers (e.g. for upstream caching). It must do its own
+   * checks for hosts that resolve to private addresses. @default `forges`' own
+   */
   fetch?: FetchLike
   /**
    * Purges CDN cache entries by tag when a webhook delivery reports changes. Not called on private
@@ -42,6 +45,11 @@ export interface ServerOptions {
   purge?: Purge
   /** Invoked with verified webhook events after purging cache tags. Awaited before responding. */
   handleEvents?: HandleEvents
+  /**
+   * Largest webhook delivery to accept, in bytes; larger ones get a 413. Deliveries are buffered to
+   * verify their signature, so lower this on instances with little memory. @default 25 MB, GitHub's maximum
+   */
+  maxWebhookBytes?: number
   /** Formats CDN cache headers for cacheable public read responses. @default standardCdnHeaders */
   cdnHeaders?: CdnHeaders
   /**
@@ -68,17 +76,23 @@ export function createServer(options: ServerOptions = {}): Server {
   let forges = options.forges
   let cursorKey: Promise<CryptoKey> | undefined
   const logger = options.logger ?? errorsOnly
+  const maxWebhookBytes = options.maxWebhookBytes ?? 25 * 1024 * 1024
+  // `NaN`, e.g. from an unset env var, would silently disable the limit.
+  if (!(maxWebhookBytes >= 0)) {
+    throw new RangeError(`maxWebhookBytes must be a non-negative number, got ${maxWebhookBytes}`)
+  }
   const context = {
     env,
     forges: () =>
       (forges ??= providers(env, {
-        fetch: options.fetch ?? withUserAgent,
+        fetch: options.fetch,
         anonymous: options.anonymousForges ?? false,
         logger,
       })),
     cursorKey: () => (cursorKey ??= signingKey(env)),
     purge: options.purge,
     handleEvents: options.handleEvents,
+    maxWebhookBytes,
     cdnHeaders: options.cdnHeaders ?? standardCdnHeaders,
     logger,
   }
@@ -99,9 +113,10 @@ export function createServer(options: ServerOptions = {}): Server {
       })
     },
     // h3 errors bypass route middleware, so attach `Access-Control-Allow-Origin` explicitly for browser callers.
-    onError: (error) => {
+    onError: (error, event) => {
       const cors = { "access-control-allow-origin": CORS.origin }
       if (!error.unhandled) return proxyError(error.status, error.message, cors)
+      if (isAbort(error.cause, event.req.signal)) return abortedResponse()
       logger.error({ message: "Unhandled error", error })
       return proxyError(500, "Internal error", cors)
     },
@@ -119,19 +134,6 @@ export function createServer(options: ServerOptions = {}): Server {
     .get("/:forge/:instance/sources.stream", streamRoute(context))
     .all("/:forge/:instance/:verb", verbRoute(context))
   return { fetch: async (request) => app.fetch(request) }
-}
-
-/**
- * Workaround for `forges` 0.4.1 omitting `User-Agent` on Cloudflare Workers (`WorkerGlobalScope`),
- * which causes GitHub to reject requests with 403. Wrap `fetch` in a closure so `globalThis` binding
- * is preserved across runtimes.
- */
-const withUserAgent: typeof fetch = (input, init) => {
-  const headers = new Headers(init?.headers)
-  if (!headers.has("user-agent")) {
-    headers.set("user-agent", "forges-proxy")
-  }
-  return fetch(input, { ...init, headers })
 }
 
 let server: Server | undefined

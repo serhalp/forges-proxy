@@ -3,12 +3,14 @@ import { describe, it } from "node:test"
 import { createForges, RateLimitedError } from "forges"
 import { fake } from "forges/fake"
 import { encode } from "forges/wire"
+import { createServer } from "../src/index.ts"
+import { manifest } from "../src/manifest.ts"
 import { createProxy, env } from "./support/proxy.ts"
 import * as v from "valibot"
 
 const factory = fake({
   seed: {
-    repos: [{ repo: "acme/widgets", description: "Widgets" }],
+    repos: [{ repo: "acme/widgets", description: "Widgets" }, { repo: "acme/日本" }],
     files: [{ repo: "acme/widgets", path: "README.md", content: "hi" }],
     threads: [
       { repo: "acme/widgets", kind: "issue", title: "Bug" },
@@ -188,6 +190,37 @@ describe("private mode", () => {
       { forge: "gitlab", suffix: "", reason: "needs TOKEN, or ENABLED for anonymous reads" },
     ])
   })
+
+  it("keeps serving other forges when two sets configure the same instance", async () => {
+    const logged: Record<string, unknown>[] = []
+    const server = createServer({
+      env: {
+        FORGES_PROXY_SECRET: "s3cret",
+        FORGES_GITHUB_TOKEN: "a",
+        FORGES_GITHUB_TOKEN_WORK: "b",
+        FORGES_PUSHIN_ENABLED: "1",
+      },
+      logger: { error: ({ message: _message, ...entry }) => void logged.push(entry) },
+      fetch: async () => Response.json({}),
+    })
+    const meta = await server.fetch(
+      new Request("http://proxy.test/_meta", { headers: authorization }),
+    )
+    assert.equal(meta.status, 200)
+    const body = v.parse(
+      v.object({
+        providers: v.array(v.object({ forge: v.string() })),
+        skipped: v.array(v.record(v.string(), v.string())),
+      }),
+      await meta.json(),
+    )
+    assert.deepEqual(body.providers, [{ forge: "pushin" }])
+    assert.deepEqual(
+      body.skipped.map((entry) => entry.suffix),
+      ["", "WORK"],
+    )
+    assert.deepEqual(body.skipped, logged)
+  })
 })
 
 describe("public mode", () => {
@@ -202,6 +235,17 @@ describe("public mode", () => {
       "public, max-age=60, stale-while-revalidate=600",
     )
     assert.ok(response.headers.get("cache-tag")!.split(",").includes("fake:fake.test"))
+  })
+
+  it("serves repositories whose names a header can't hold", async () => {
+    const response = await read("repos.get", [{ ...repo, name: "日本" }])
+    assert.equal(response.status, 200)
+    assert.ok(
+      response.headers
+        .get("cache-tag")!
+        .split(",")
+        .includes("fake:fake.test/acme/%E6%97%A5%E6%9C%AC"),
+    )
   })
 
   it("uses custom cdnHeaders when configured", async () => {
@@ -316,6 +360,74 @@ describe("x-content-type-options", () => {
     const statuses = responses.map((response) => response.status)
     assert.deepEqual(statuses, [200, 304, 204, 404, 404, 200, 200, 200, 401, 204])
   })
+})
+
+describe("cacheable pages", () => {
+  env({ FORGES_PROXY_PUBLIC: "1" })
+
+  // `checks.list` returns a page but is not a `listing` verb.
+  for (const [verb, args] of [
+    ["threads.list", [repo]],
+    ["checks.list", [repo, "main"]],
+  ] as const) {
+    it(`omit the rate-limit budget from ${verb}, so an unchanged page keeps its ETag`, async (t) => {
+      t.after(() => factory.setRateLimit(undefined))
+      const etags = []
+      for (const limit of [10, 20]) {
+        factory.setRateLimit({ limit })
+        const response = await read(verb, [...args])
+        assert.equal(response.status, 200)
+        etags.push(response.headers.get("etag"))
+        assert.equal("rateLimit" in v.parse(v.looseObject({}), await response.json()), false)
+      }
+      assert.ok(etags[0])
+      assert.equal(etags[0], etags[1])
+    })
+  }
+})
+
+describe("private listings", () => {
+  env({ FORGES_PROXY_SECRET: "s" })
+
+  it("keep the rate-limit budget", async (t) => {
+    t.after(() => factory.setRateLimit(undefined))
+    factory.setRateLimit({ limit: 10 })
+    const response = await read("threads.list", [repo], { authorization: "Bearer s" })
+    assert.ok("rateLimit" in v.parse(v.looseObject({}), await response.json()))
+  })
+})
+
+describe("throttled feeds", () => {
+  const feed = { forge: "github", instance: "github.com", owner: "o", name: "r" }
+  const events = async (server: ReturnType<typeof createServer>, options: object) => {
+    const url = new URL("http://proxy.test/github/github.com/repos.events")
+    url.searchParams.set("args", JSON.stringify([feed, options]))
+    return server.fetch(new Request(url, { headers: { authorization: "Bearer s" } }))
+  }
+
+  for (const mode of [{ FORGES_PROXY_PUBLIC: "1" }, { FORGES_PROXY_SECRET: "s" }]) {
+    it(`answers 429 rather than an empty page, given ${Object.keys(mode)[0]}`, async () => {
+      const server = createServer({
+        env: { ...mode, FORGES_GITHUB_ENABLED: "1" },
+        fetch: async () => Response.json([], { headers: { "x-poll-interval": "60", etag: '"a"' } }),
+      })
+      assert.equal((await events(server, {})).status, 200)
+      const throttled = await events(server, { perPage: 5 })
+      assert.equal(throttled.status, 429)
+      assert.equal(throttled.headers.get("cache-control"), "no-store")
+      const retryAfter = Number(throttled.headers.get("retry-after"))
+      assert.ok(retryAfter > 0 && retryAfter <= 60, String(retryAfter))
+      assert.equal((await errorOf(throttled)).name, "RateLimitedError")
+      // A poller that sent its `etag` has the earlier items, so it can use the empty page.
+      const polled = await events(server, { cursor: { etag: '"a"' } })
+      assert.equal(polled.status, 200)
+      assert.equal(polled.headers.get("cache-control"), "private, no-store")
+      assert.equal(polled.headers.get("cdn-cache-control"), null)
+      const page = v.parse(v.object({ throttled: v.boolean() }), await polled.json())
+      assert.equal(page.throttled, true)
+      assert.equal((await events(server, { force: true })).status, 200)
+    })
+  }
 })
 
 describe("dispatch", () => {
@@ -478,5 +590,122 @@ describe("dispatch", () => {
     assert.equal(response.status, 429)
     assert.ok(response.headers.get("retry-after"))
     assert.equal((await errorOf(response)).name, "RateLimitedError")
+  })
+})
+
+describe("unknown argument keys", () => {
+  env({ FORGES_PROXY_SECRET: "s3cret" })
+  const authorization = { authorization: "Bearer s3cret" }
+  const provider = fake({
+    seed: {
+      repos: [{ repo: "acme/widgets" }],
+      threads: [{ repo: "acme/widgets", kind: "pull_request", title: "Change" }],
+    },
+  })
+  const proxy = createServer({ forges: createForges([provider]) })
+  const pull = { ...issue, kind: "pull_request" as const }
+  const post = (name: string, args: unknown[]) =>
+    proxy.fetch(
+      new Request(`http://proxy.test/fake/fake.test/${name}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...authorization },
+        body: JSON.stringify({ args }),
+      }),
+    )
+  const get = (name: string, args: unknown[]) =>
+    proxy.fetch(
+      new Request(
+        `http://proxy.test/fake/fake.test/${name}?args=${encodeURIComponent(JSON.stringify(args))}`,
+        { headers: authorization },
+      ),
+    )
+
+  it("rejects a misspelled option on a write without making it", async () => {
+    const response = await post("threads.merge", [
+      pull,
+      { method: "merge", expectedSha: "0".repeat(40) },
+    ])
+    assert.equal(response.status, 400)
+    assert.equal((await errorOf(response)).message, "args/1/expectedSha: unknown key")
+    assert.equal((await provider.threads.get(pull)).state, "open")
+  })
+
+  it("rejects an unknown key in every write verb's options", async () => {
+    const writes = Object.entries(manifest.verbs).filter(([, verb]) => verb.write)
+    assert.ok(writes.length > 50)
+    for (const [name, verb] of writes) {
+      const at = verb.params.findIndex((param) => param.options)
+      const args = verb.params.map((_, index) => (index === at ? { madeUpKey: 1 } : null))
+      const response = await post(name, args)
+      assert.equal(response.status, 400, name)
+      assert.match(
+        (await errorOf(response)).message,
+        new RegExp(`^args/${at}/madeUpKey: unknown key`),
+        name,
+      )
+    }
+  })
+
+  it("rejects unknown keys in input models, including nested ones", async () => {
+    const commit = { branch: "main", message: "m", changes: [{ path: "a", content: "b" }] }
+    for (const [name, args, message] of [
+      ["threads.create", [repo, { kind: "issue", titel: "Bug" }], "args/1/titel: unknown key"],
+      [
+        "threads.createReview",
+        [pull, { comments: [{ path: "a", body: "b", lien: 1 }] }],
+        "args/1/comments/0/lien: unknown key",
+      ],
+      ["repos.createLabel", [repo, { name: "bug", zzz: 1 }], "args/1/zzz: unknown key"],
+      [
+        "contents.commitFiles",
+        [repo, { ...commit, changes: [{ path: "a", content: "b", executable: true }] }],
+        "args/1/changes/0/executable: unknown key",
+      ],
+      [
+        "contents.commitFiles",
+        [repo, { ...commit, author: { name: "A", email: "a@example.com", date: "x" } }],
+        "args/1/author/date: unknown key",
+      ],
+      // A received thread isn't a `ThreadUpdate`: its other fields would be dropped.
+      ["threads.update", [pull, { ref: pull, title: "New" }], "args/1/ref: unknown key"],
+    ] as const) {
+      assert.equal((await errorOf(await post(name, [...args]))).message, message)
+    }
+  })
+
+  it("accepts valid nested input", async () => {
+    const response = await post("contents.commitFiles", [
+      repo,
+      {
+        branch: "main",
+        message: "m",
+        changes: [{ path: "a", content: { $bytes: "Yg==" } }],
+        author: { name: "A", email: "a@example.com" },
+      },
+    ])
+    assert.equal(response.status, 200)
+  })
+
+  it("accepts extra fields on refs, and `signal` and `raw`", async () => {
+    const onRepo = await post("threads.create", [
+      { ...repo, future: 1 },
+      { kind: "issue", title: "Bug", raw: {} },
+      { signal: {} },
+    ])
+    assert.equal(onRepo.status, 200)
+    const onThread = await post("threads.createComment", [{ ...pull, future: 1 }, "hi"])
+    assert.equal(onThread.status, 200)
+    // The comment to reply to is an inline object rather than a model, but is received all the same.
+    const reply = await post("threads.replyToReviewComment", [
+      pull,
+      { ref: { ...pull, id: "1" }, future: 1 },
+      "hi",
+    ])
+    assert.doesNotMatch(await reply.text(), /unknown key/)
+  })
+
+  it("ignores unknown keys on reads", async () => {
+    const response = await get("ci.runs", [repo, { workflw: "ci" }])
+    assert.equal(response.status, 200)
   })
 })

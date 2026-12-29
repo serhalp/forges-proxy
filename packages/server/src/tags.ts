@@ -12,7 +12,7 @@ const MAX_REPO_TAGS = 50
  */
 export function responseTags(forge: string, instance: string, ...values: unknown[]): string[] {
   const repos = new Set(values.flatMap((value) => [...reposIn(value)].flatMap(keysOf)))
-  return [`${forge}:${instance}`, ...(repos.size <= MAX_REPO_TAGS ? repos : [])]
+  return [`${forge}:${instance}`, ...(repos.size <= MAX_REPO_TAGS ? repos : [])].map(encodeTag)
 }
 
 /** Computes all repository cache tags (both path and `@externalId` forms) invalidated by `events`. */
@@ -28,7 +28,15 @@ export function purgeTags(events: ForgeEvent[]): string[] {
       }
     }
   }
-  return [...tags]
+  return [...tags].map(encodeTag)
+}
+
+/**
+ * Percent-encodes what a cache tag can't hold: anything outside printable ASCII, the comma that
+ * separates tags, and `%` itself so that distinct tags stay distinct.
+ */
+function encodeTag(tag: string): string {
+  return tag.toWellFormed().replace(/[^!-~]|[%,]/gu, (char) => encodeURIComponent(char))
 }
 
 function keysOf(ref: RepoRef): string[] {
@@ -44,7 +52,13 @@ function reposIn(value: unknown, found = new Set<RepoRef>()): Set<RepoRef> {
     for (const item of value) {
       reposIn(item, found)
     }
-  } else if (value && typeof value === "object" && !(value instanceof Date)) {
+  } else if (
+    value &&
+    typeof value === "object" &&
+    !(value instanceof Date) &&
+    // `Object.entries` on file bytes makes one pair per byte: seconds of blocking and ~200x the memory.
+    !ArrayBuffer.isView(value)
+  ) {
     if (isRepoRef(value)) {
       found.add(value)
     }
