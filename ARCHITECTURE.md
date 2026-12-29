@@ -73,11 +73,14 @@ mode). Setting both or neither returns `503` so misconfigured deployments fail c
 In public mode, write verbs, account verbs, and privileged read verbs (`PRIVILEGED` in `verbs.ts`)
 are not routed; calling one returns `501` with `UnsupportedOperationError`, matching direct provider
 behavior. Any tokens configured on a public instance must be restricted to public data.
-Additionally, when a public instance uses an authenticated provider, it HMAC-signs `cursor.nextUrl`
-on outgoing listing pages and rejects unsigned `nextUrl` values on incoming requests (`cursors.ts`,
-keyed via HKDF from the configured `FORGES_*` credentials so all serverless instances derive the
-same key). This prevents callers from supplying an arbitrary forge API path in `nextUrl` and reading
-it with the proxy's token.
+
+In every mode, a `cursor.nextUrl` must be under the provider's `baseUrl`, since some `forges`
+listings fetch it unchecked. The origin isn't enough: Gitee's API shares it with its website, whose
+files anyone can write. Additionally, when a public instance uses an authenticated provider, it
+HMAC-signs `cursor.nextUrl` on outgoing listing pages and rejects unsigned `nextUrl` values on
+incoming requests (`cursors.ts`, keyed via HKDF from the configured `FORGES_*` credentials so all
+serverless instances derive the same key). This prevents callers from supplying an arbitrary forge
+API path in `nextUrl` and reading it with the proxy's token.
 
 ### RPC over `ForgeProvider` methods instead of custom REST routes
 

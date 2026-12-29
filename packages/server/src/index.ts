@@ -33,7 +33,10 @@ export interface ServerOptions {
   anonymousForges?: boolean
   /** Custom `Forges` registry to serve instead of building providers from `env`. */
   forges?: Forges
-  /** Custom `fetch` implementation passed to providers (e.g. for upstream caching). @default fetch */
+  /**
+   * Custom `fetch` implementation passed to providers (e.g. for upstream caching). It must do its own
+   * checks for hosts that resolve to private addresses. @default `forges`' own
+   */
   fetch?: FetchLike
   /**
    * Purges CDN cache entries by tag when a webhook delivery reports changes. Not called on private
@@ -82,7 +85,7 @@ export function createServer(options: ServerOptions = {}): Server {
     env,
     forges: () =>
       (forges ??= providers(env, {
-        fetch: options.fetch ?? withUserAgent,
+        fetch: options.fetch,
         anonymous: options.anonymousForges ?? false,
         logger,
       })),
@@ -131,19 +134,6 @@ export function createServer(options: ServerOptions = {}): Server {
     .get("/:forge/:instance/sources.stream", streamRoute(context))
     .all("/:forge/:instance/:verb", verbRoute(context))
   return { fetch: async (request) => app.fetch(request) }
-}
-
-/**
- * Workaround for `forges` 0.4.1 omitting `User-Agent` on Cloudflare Workers (`WorkerGlobalScope`),
- * which causes GitHub to reject requests with 403. Wrap `fetch` in a closure so `globalThis` binding
- * is preserved across runtimes.
- */
-const withUserAgent: typeof fetch = (input, init) => {
-  const headers = new Headers(init?.headers)
-  if (!headers.has("user-agent")) {
-    headers.set("user-agent", "forges-proxy")
-  }
-  return fetch(input, { ...init, headers })
 }
 
 let server: Server | undefined

@@ -1,0 +1,39 @@
+name: Smoke Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-26.04
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm and Node from `devEngines`; the action checks pnpm's npm signature.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+      - name: Prepare Socket Firewall
+        uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+      - name: Install deps (Socket Firewall ✔️)
+        run: sfw pnpm ci
+
+      # A private server, so the script's write check runs too.
+      - name: Smoke-test a local server
+        env:
+          FORGES_PROXY_SECRET: smoke-test
+          # Avoids GitHub's anonymous rate limit, which runners share.
+          FORGES_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          pnpm --filter @forges-proxy/server dev &
+          curl --silent --show-error --fail --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3000/openapi.json
+          pnpm smoke http://localhost:3000 "$FORGES_PROXY_SECRET"

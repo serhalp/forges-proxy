@@ -140,11 +140,18 @@ A write with an unknown key in its options or input is rejected with a 400. Read
 options.
 
 Listing endpoints return a single page (`{ items, cursor }`). Pass `cursor` back in the options
-argument to fetch the next page. On public instances with authenticated providers, the proxy
-HMAC-signs `cursor.nextUrl` and rejects unsigned or tampered URLs.
+argument to fetch the next page. The proxy rejects a `cursor.nextUrl` that isn't under the base URL
+of the forge's API with `400`. On public instances with authenticated providers, it also HMAC-signs
+`cursor.nextUrl` and rejects unsigned or tampered URLs. Elsewhere, callers can still point it at any
+path of that API.
 
 When a forge rate-limits a request, the proxy returns a `429` with `Retry-After`, which defaults to
 60 seconds when the forge gives no reset time.
+
+The proxy also answers `429` when the first page of a feed (`repos.events`, `users.events`,
+`notifications.list`) is read again sooner than GitHub allows, whichever caller of that server
+instance read it last. Wait, or pass `force: true` in the options. Callers that pass `cursor.etag`
+get an empty page with `throttled: true` instead.
 
 ```sh
 curl -G https://forges.example.com/github/github.com/repos.get \
@@ -220,9 +227,11 @@ Listings fetch one page per HTTP request whether you iterate with `for await` or
 `sources.stream()` reads the SSE endpoint and throws `StreamClosedError` (with the last cursor
 attached) when the connection closes or breaks so you can resume. Upstream errors are reconstructed
 into their original `ForgeError` subclasses, and a proxy that can't be reached or doesn't answer in
-time rejects with `ForgeNetworkError` or `ForgeTimeoutError`, as a forge would. Unrouted verbs
-reject with `UnsupportedOperationError` and report `false` from `can()`. Call
-`refreshCapabilities()` to re-fetch provider capabilities from `GET /_meta`.
+time rejects with `ForgeNetworkError` or `ForgeTimeoutError`, as a forge would. Reading a feed again
+too soon rejects with `RateLimitedError`, where `forges` alone returns an empty `throttled` page,
+unless you pass `cursor.etag` or `force: true`. Unrouted verbs reject with
+`UnsupportedOperationError` and report `false` from `can()`. Call `refreshCapabilities()` to
+re-fetch provider capabilities from `GET /_meta`.
 
 `rateLimits()` returns the budgets attached to the provider's most recent response. Note that:
 
@@ -230,9 +239,9 @@ reject with `UnsupportedOperationError` and report `false` from `can()`. Call
   In serverless deployments, each instance tracks budgets independently.
 - Authenticated budgets belong to the proxy's forge token/installation and are shared across all
   callers. Anonymous budgets are typically tied to the server instance's egress IP.
-- On public instances, cacheable read responses omit the `forges-rate-limits` header so the CDN does
-  not serve stale budgets; `rateLimits()` only updates on error responses. Query `GET /_status` for
-  current budgets.
+- On public instances, cacheable read responses omit the `forges-rate-limits` header and the
+  `rateLimit` of a page, so the CDN does not serve stale budgets; `rateLimits()` only updates on
+  error responses. Query `GET /_status` for current budgets.
 - Secondary rate limits that forges do not report via response headers are not included.
 
 ## Webhooks
@@ -288,6 +297,9 @@ webhook signature. See the `forges` [webhooks guide](https://forges.link/guides/
 Public reads are cached at the CDN, while cache misses make upstream requests to the forge. To add
 an upstream HTTP cache beneath the provider, pass a custom `fetch` implementation to
 `createServer({ fetch })`.
+
+A custom `fetch` replaces the one in `forges`, which on Node.js blocks requests to private networks
+(SSRF). Yours needs to do the same.
 
 ## Logging
 
