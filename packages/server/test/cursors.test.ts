@@ -20,17 +20,19 @@ function proxy(env: Env, headers: HeadersInit = {}) {
       })
     },
   })
-  const contributors = (options?: object) =>
+  const contributors = (options?: object, source = repo) =>
     server.fetch(
       new Request(
-        `http://proxy.test/github/github.com/repos.contributors?args=${encodeURIComponent(
-          JSON.stringify(options ? [repo, options] : [repo]),
+        `http://proxy.test/${source.forge}/${source.instance}/repos.contributors?args=${encodeURIComponent(
+          JSON.stringify(options ? [source, options] : [source]),
         )}`,
         { headers },
       ),
     )
   return { fetched, contributors }
 }
+
+const evil = "https://evil.test/latest/meta-data"
 
 const Page = v.object({ cursor: v.record(v.string(), v.unknown()) })
 
@@ -65,6 +67,78 @@ describe("cursors", () => {
       const other = proxy({ ...env, FORGES_GITHUB_TOKEN: "other" })
       assert.equal((await other.contributors({ cursor })).status, 400)
     })
+
+    it("rejects cursors signed for another provider", async () => {
+      const { fetched, contributors } = proxy({ ...env, FORGES_GITLAB_TOKEN: "t" })
+      const { cursor } = v.parse(Page, await (await contributors()).json())
+      const gitlab = { ...repo, forge: "gitlab", instance: "gitlab.com" }
+      const response = await contributors({ cursor }, gitlab)
+      assert.equal(response.status, 400)
+      assert.match(await response.text(), /nextUrl/)
+      assert.equal(fetched.length, 1)
+    })
+  })
+
+  describe("with a nextUrl outside the forge's API", () => {
+    const modes: Array<[Env, HeadersInit?]> = [
+      [{ FORGES_PROXY_PUBLIC: "1" }],
+      [{ FORGES_PROXY_SECRET: "s" }, { authorization: "Bearer s" }],
+    ]
+    for (const [mode, headers] of modes) {
+      for (const credential of [{ FORGES_GITEE_ENABLED: "1" }, { FORGES_GITEE_TOKEN: "t" }]) {
+        const label = Object.keys({ ...mode, ...credential }).join(" and ")
+        it(`returns 400 without fetching it, given ${label}`, async () => {
+          const fetched: string[] = []
+          const server = createServer({
+            env: { ...mode, ...credential },
+            fetch: async (input) => {
+              fetched.push(new Request(input).url)
+              return Response.json([])
+            },
+          })
+          const gitee = { ...repo, forge: "gitee", instance: "gitee.com" }
+          for (const nextUrl of [
+            evil,
+            // `forges` resolves this to the same host as the first.
+            `/${evil}`,
+            "http://gitee.com/api/v5/repos",
+            // Gitee's website shares the API's origin.
+            "https://gitee.com/attacker/repo/raw/master/evil.json",
+            "https://gitee.com/api/v5/../../attacker/repo/raw/master/evil.json",
+            "https://gitee.com/api/v5/..%2f..%2Fattacker/repo/raw/master/evil.json",
+            "https://gitee.com/api/v5/repos%2f%2e%2e/%2f..",
+            "https://gitee.com/api/v5/a b",
+            "https://gitee.com/api/v50/repos",
+            "https://u:p@gitee.com/api/v5/repos",
+            "blob:https://gitee.com/api/v5/repos",
+          ]) {
+            const args = JSON.stringify([gitee, { cursor: { nextUrl } }])
+            const url = `http://proxy.test/gitee/gitee.com/threads.list?args=${encodeURIComponent(args)}`
+            const response = await server.fetch(new Request(url, { headers }))
+            assert.equal(response.status, 400, nextUrl)
+            assert.match(await response.text(), /must be under https:\/\/gitee\.com\/api\/v5/)
+          }
+          assert.deepEqual(fetched, [])
+        })
+      }
+    }
+  })
+
+  it("accepts a nextUrl under a base URL that has a path", async () => {
+    const fetched: string[] = []
+    const server = createServer({
+      env: { FORGES_PROXY_PUBLIC: "1", FORGES_GITEE_ENABLED: "1" },
+      fetch: async (input) => {
+        fetched.push(new Request(input).url)
+        return Response.json([])
+      },
+    })
+    const gitee = { ...repo, forge: "gitee", instance: "gitee.com" }
+    const nextUrl = "https://gitee.com/api/v5/repos/o%2Fr../issues?path=..%2Fa&page=2"
+    const args = JSON.stringify([gitee, { cursor: { nextUrl } }])
+    const url = `http://proxy.test/gitee/gitee.com/threads.list?args=${encodeURIComponent(args)}`
+    assert.equal((await server.fetch(new Request(url))).status, 200)
+    assert.ok(fetched.includes(nextUrl))
   })
 
   it("does not sign cursors on private instances or anonymous providers", async () => {

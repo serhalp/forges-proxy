@@ -3,6 +3,9 @@ import type { VerbSignature } from "forges/schema"
 import type { AccessMode } from "./access.ts"
 import type { Env } from "./context.ts"
 
+/** A `..` path segment behind an encoded slash, which URL parsing keeps but a forge may resolve. */
+const ENCODED_PARENT = /(?:^|\/|%2f|%5c)(?:\.|%2e){2}(?=$|\/|%2f|%5c)/i
+
 /**
  * Returns true when pagination cursors must be signed. On public instances with authenticated
  * providers, `cursor.nextUrl` is HMAC-signed so callers cannot pass an arbitrary upstream API path
@@ -52,6 +55,32 @@ export async function signPage(page: unknown, key: CryptoKey, scope: string): Pr
 }
 
 /**
+ * Returns an error message when `cursor.nextUrl` in `args` isn't under the provider's `baseUrl`,
+ * which some `forges` listings leave for their caller to check.
+ */
+export function foreignCursor(
+  verb: VerbSignature,
+  args: unknown[],
+  provider: ForgeProvider,
+): string | undefined {
+  const nextUrl = cursorArg(verb, args)?.nextUrl
+  if (typeof nextUrl !== "string") {
+    return undefined
+  }
+  // `proxyProvider()` has no base URL by default. It never fetches `nextUrl`; the proxy behind it checks it.
+  if (!provider.baseUrl) {
+    return undefined
+  }
+  const base = new URL(provider.baseUrl).href.replace(/\/$/, "")
+  // `forges` throws on whitespace, and resolves the relative URL `/https://host` to `https://host`.
+  const url = /\s/.test(nextUrl) ? null : URL.parse(nextUrl)
+  // Compare whole URLs, not origins, so `https://user@host` and `blob:https://host` don't match.
+  return url?.href.startsWith(`${base}/`) && !ENCODED_PARENT.test(url.pathname)
+    ? undefined
+    : `The cursor's \`nextUrl\` must be under ${provider.baseUrl}`
+}
+
+/**
  * Verifies the signature on `cursor.nextUrl` if present in `args`. Returns an error message when
  * the signature is missing or invalid.
  */
@@ -61,8 +90,7 @@ export async function unsignedCursor(
   key: CryptoKey,
   scope: string,
 ): Promise<string | undefined> {
-  const index = verb.params.findIndex((param) => param.options)
-  const cursor = index < 0 ? undefined : cursorOf(args[index])
+  const cursor = cursorArg(verb, args)
   if (typeof cursor?.nextUrl !== "string") {
     return undefined
   }
@@ -88,6 +116,15 @@ function decode(signature: string): Uint8Array<ArrayBuffer> | undefined {
   } catch {
     return undefined
   }
+}
+
+/** The `cursor` a caller passed in the verb's options argument, if any. */
+export function cursorArg(
+  verb: VerbSignature,
+  args: unknown[],
+): Record<string, unknown> | undefined {
+  const index = verb.params.findIndex((param) => param.options)
+  return index < 0 ? undefined : cursorOf(args[index])
 }
 
 function cursorOf(value: unknown): Record<string, unknown> | undefined {

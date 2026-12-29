@@ -82,6 +82,10 @@ passing the request to `server.fetch` (Hono's `app.mount()` does this automatica
 
 Providers are configured with `FORGES_<KIND>_<FIELD>[_<SUFFIX>]` environment variables, using the
 same format as `forgesFromEnv()` (for example, `FORGES_GITHUB_TOKEN` or `FORGES_GITLAB_ENABLED=1`).
+Empty values count as unset. A suffix configures another instance of the same forge. If several sets
+resolve to the same instance (two GitHub credentials, say), the proxy logs an error and serves none
+of them until you give them distinct names with `FORGES_<KIND>_INSTANCE_<SUFFIX>`; refs and URLs
+then use those names.
 
 If you pass `createServer({ anonymousForges: true })`, any forge not configured in the environment
 that supports unauthenticated reads at its default host is also enabled anonymously (currently
@@ -97,9 +101,9 @@ You must set either `FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
   downtime, set `FORGES_PROXY_PREVIOUS_SECRET` to the old secret and `FORGES_PROXY_SECRET` to the
   new one; both are accepted until you unset `FORGES_PROXY_PREVIOUS_SECRET`.
 - `FORGES_PROXY_PUBLIC=1`: runs a public, read-only instance with no authentication. Write verbs,
-  account verbs, and privileged reads (security alerts, collaborators, branch rules) are disabled.
-  Any forge tokens configured on a public instance must be scoped to public data only (for example,
-  a fine-grained GitHub token with public-only access).
+  account verbs, and privileged reads (security alerts, collaborators, branch rules, CI logs, asset
+  downloads) are disabled. Any forge tokens configured on a public instance must be scoped to public
+  data only (for example, a fine-grained GitHub token with public-only access).
 
 ## HTTP API
 
@@ -132,9 +136,22 @@ You must set either `FORGES_PROXY_SECRET` or `FORGES_PROXY_PUBLIC=1`:
 argument. Binary values are encoded as `{ "$bytes": "<base64>" }` and dates as
 `{ "$date": "<ISO 8601>" }`.
 
+A write with an unknown key in its options or input is rejected with a 400. Reads ignore unknown
+options.
+
 Listing endpoints return a single page (`{ items, cursor }`). Pass `cursor` back in the options
-argument to fetch the next page. On public instances with authenticated providers, the proxy
-HMAC-signs `cursor.nextUrl` and rejects unsigned or tampered URLs.
+argument to fetch the next page. The proxy rejects a `cursor.nextUrl` that isn't under the base URL
+of the forge's API with `400`. On public instances with authenticated providers, it also HMAC-signs
+`cursor.nextUrl` and rejects unsigned or tampered URLs. Elsewhere, callers can still point it at any
+path of that API.
+
+When a forge rate-limits a request, the proxy returns a `429` with `Retry-After`, which defaults to
+60 seconds when the forge gives no reset time.
+
+The proxy also answers `429` when the first page of a feed (`repos.events`, `users.events`,
+`notifications.list`) is read again sooner than GitHub allows, whichever caller of that server
+instance read it last. Wait, or pass `force: true` in the options. Callers that pass `cursor.etag`
+get an empty page with `throttled: true` instead.
 
 ```sh
 curl -G https://forges.example.com/github/github.com/repos.get \
@@ -208,10 +225,13 @@ const providers = await discoverProviders({ url, secret, factories: [github] })
 
 Listings fetch one page per HTTP request whether you iterate with `for await` or call `.page()`.
 `sources.stream()` reads the SSE endpoint and throws `StreamClosedError` (with the last cursor
-attached) when the connection closes so you can resume. Upstream errors are reconstructed into their
-original `ForgeError` subclasses. Unrouted verbs reject with `UnsupportedOperationError` and report
-`false` from `can()`. Call `refreshCapabilities()` to re-fetch provider capabilities from
-`GET /_meta`.
+attached) when the connection closes or breaks so you can resume. Upstream errors are reconstructed
+into their original `ForgeError` subclasses, and a proxy that can't be reached or doesn't answer in
+time rejects with `ForgeNetworkError` or `ForgeTimeoutError`, as a forge would. Reading a feed again
+too soon rejects with `RateLimitedError`, where `forges` alone returns an empty `throttled` page,
+unless you pass `cursor.etag` or `force: true`. Unrouted verbs reject with
+`UnsupportedOperationError` and report `false` from `can()`. Call `refreshCapabilities()` to
+re-fetch provider capabilities from `GET /_meta`.
 
 `rateLimits()` returns the budgets attached to the provider's most recent response. Note that:
 
@@ -219,9 +239,9 @@ original `ForgeError` subclasses. Unrouted verbs reject with `UnsupportedOperati
   In serverless deployments, each instance tracks budgets independently.
 - Authenticated budgets belong to the proxy's forge token/installation and are shared across all
   callers. Anonymous budgets are typically tied to the server instance's egress IP.
-- On public instances, cacheable read responses omit the `forges-rate-limits` header so the CDN does
-  not serve stale budgets; `rateLimits()` only updates on error responses. Query `GET /_status` for
-  current budgets.
+- On public instances, cacheable read responses omit the `forges-rate-limits` header and the
+  `rateLimit` of a page, so the CDN does not serve stale budgets; `rateLimits()` only updates on
+  error responses. Query `GET /_status` for current budgets.
 - Secondary rate limits that forges do not report via response headers are not included.
 
 ## Webhooks
@@ -232,7 +252,9 @@ forward normalized events to your code.
 Without webhooks, cached public reads expire via TTL (`max-age=60, stale-while-revalidate=600`).
 When you configure `purge` in `createServer()` (as in the Netlify Functions and Netlify Server
 demos), each verified webhook delivery purges the cache tags for every repository affected by the
-delivery.
+delivery. Private instances never purge, as their responses are not cached. If `purge` fails, the
+proxy logs the error, still calls `handleEvents`, and answers `200` with
+`{ "purged": [], "purgeFailed": true }`; the affected entries expire via TTL.
 
 If you also pass `handleEvents`, the proxy calls it after purging with the normalized
 [`ForgeEvent`s](https://forges.link/concepts/events) and the `{ forge, instance }` source:
@@ -263,7 +285,8 @@ slow work to a queue or `waitUntil`.
    `/webhooks/github/github.com`) with a JSON payload and the same secret. Subscribing to all events
    ensures all repository changes purge the cache.
 3. Verify in the forge's delivery log: valid deliveries return `200` with `{ "purged": [...] }`,
-   invalid signatures return `401`, and unconfigured providers return `404`.
+   invalid signatures return `401`, unconfigured providers return `404`, and deliveries over
+   `maxWebhookBytes` (25 MB by default) return `413`.
 
 Webhook endpoints do not use `FORGES_PROXY_SECRET`; deliveries are authenticated using the forge's
 webhook signature. See the `forges` [webhooks guide](https://forges.link/guides/webhooks) and
@@ -275,15 +298,19 @@ Public reads are cached at the CDN, while cache misses make upstream requests to
 an upstream HTTP cache beneath the provider, pass a custom `fetch` implementation to
 `createServer({ fetch })`.
 
+A custom `fetch` replaces the one in `forges`, which on Node.js blocks requests to private networks
+(SSRF). Yours needs to do the same.
+
 ## Logging
 
-By default, the server only logs unhandled errors and `handleEvents` failures to `console.error`.
-Pass a `logger` object (`{ error(event), info?(event) }`) to `createServer()` to route error logs
-and emit a structured `info` log on every request
-(`{ message: "request", method, path, status, durationMs }`). `console`, pino, and
-[evlog](https://evlog.dev)'s `log` all match this interface. Pass the logger object itself rather
-than unbound methods so `this` is preserved. Requests served directly by the CDN do not reach the
-server and are not logged.
+By default, the server only logs unhandled errors, skipped providers, and `purge` and `handleEvents`
+failures to `console.error`. Requests that the caller aborts before a response is ready are not
+errors; where the platform reports aborts, request logs show them with status `499`. Pass a `logger`
+object (`{ error(event), info?(event) }`) to `createServer()` to route error logs and emit a
+structured `info` log on every request (`{ message: "request", method, path, status, durationMs }`).
+`console`, pino, and [evlog](https://evlog.dev)'s `log` all match this interface. Pass the logger
+object itself rather than unbound methods so `this` is preserved. Requests served directly by the
+CDN do not reach the server and are not logged.
 
 ## Operations manifest
 

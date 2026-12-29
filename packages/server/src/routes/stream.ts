@@ -2,7 +2,7 @@ import { UnsupportedOperationError } from "forges"
 import type { EventHandler } from "h3"
 import { EventStream, getRouterParams } from "h3"
 import type { Context } from "../context.ts"
-import { errorResponse, proxyError } from "../errors.ts"
+import { errorResponse, isAbort, proxyError } from "../errors.ts"
 import { serialize } from "../wire.ts"
 
 // Emit periodic SSE comments so intermediate proxies and CDNs do not drop idle connections.
@@ -39,6 +39,7 @@ export function streamRoute(context: Context): EventHandler {
           await stream.push({ id: item.cursor, data: serialize(item.event, { raw: false }) })
         }
       } catch (error) {
+        if (isAbort(error, closed.signal)) return
         await stream.push({
           event: "error",
           data: await errorResponse(error, context.logger).text(),

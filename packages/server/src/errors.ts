@@ -50,6 +50,16 @@ export function errorResponse(error: unknown, logger: Logger): Response {
   )
 }
 
+/** Whether `error` is the abort itself. A real failure after the caller leaves must still be logged. */
+export function isAbort(error: unknown, signal: AbortSignal): boolean {
+  return signal.aborted && error === signal.reason
+}
+
+/** Answers a request whose caller is gone. Only logs see it; 499 is nginx's status for this. */
+export function abortedResponse(): Response {
+  return proxyError(499, "The caller closed the request")
+}
+
 /** Formats a proxy-level error response using the same `{ error: { name, message } }` envelope as `ForgeError`. */
 export function proxyError(
   status: number,
@@ -62,6 +72,12 @@ export function proxyError(
 function json(status: number, error: object, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(encode({ error })), {
     status,
-    headers: { "content-type": "application/json", "cache-control": "no-store", ...headers },
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      // For a 429 that doesn't say when to retry. GitHub asks for at least a minute.
+      ...(status === 429 ? { "retry-after": "60" } : {}),
+      ...headers,
+    },
   })
 }

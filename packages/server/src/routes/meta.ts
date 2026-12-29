@@ -1,10 +1,11 @@
-import { providersFromEnv } from "forges/env"
 import type { ForgeCapabilities, ForgeProvider } from "forges"
 import type { EventHandler } from "h3"
 import { accessMode } from "../access.ts"
 import type { Context } from "../context.ts"
 import { manifest } from "../manifest.ts"
+import { providerSets } from "../providers.ts"
 import { cachedResponse } from "../response.ts"
+import { responseTags } from "../tags.ts"
 import { isRouted } from "../verbs.ts"
 
 const RETRY_MS = 5 * 60_000
@@ -73,7 +74,7 @@ export function metaRoute(context: Context): EventHandler {
     // Cache `GET /_meta` on public instances since `discoverProviders()` fetches it on startup.
     return cachedResponse(event.req, JSON.stringify(body), {
       mode,
-      tags: providers.map((provider) => `${provider.forge}:${provider.instance}`),
+      tags: providers.flatMap((provider) => responseTags(provider.forge, provider.instance)),
       cdnHeaders: context.cdnHeaders,
     })
   }
@@ -83,7 +84,7 @@ export function metaRoute(context: Context): EventHandler {
 function skippedProviders(
   context: Context,
 ): Array<{ forge: string; suffix: string; reason: string }> {
-  return providersFromEnv(context.env).flatMap((entry) =>
+  return providerSets(context.env).flatMap((entry) =>
     entry.skipped ? [{ forge: entry.forge, suffix: entry.suffix, reason: entry.skipped }] : [],
   )
 }

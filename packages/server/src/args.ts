@@ -2,10 +2,34 @@ import { Validator } from "@cfworker/json-schema"
 import type { H3Event } from "h3"
 import { getQuery, readBody } from "h3"
 import { decode } from "forges/wire"
-import type { VerbSignature } from "./manifest.ts"
+import type { Schema, VerbSignature } from "./manifest.ts"
 import { argsSchema, manifest } from "./manifest.ts"
 
 const validators = new Map<string, Validator>()
+
+/** Models that only describe what to send. Refs and other models stay open to fields added later. */
+const INPUT_MODEL = /(Options|Input|Update|^FileChange)$/
+
+// Upstream schemas allow unknown keys, but on a write one may be a misspelled safety check.
+const writeSchemas = Object.fromEntries(
+  Object.entries(manifest.schemas).map(([name, schema]) => [
+    name,
+    INPUT_MODEL.test(name) ? closed(schema) : schema,
+  ]),
+)
+
+/** Rejects unknown keys in `schema` and its inline objects, but tolerates `signal` and `raw`. */
+function closed(schema: Schema): Schema {
+  if (!schema.properties) {
+    return schema
+  }
+  const properties = Object.entries(schema.properties).map(([key, value]) => [key, closed(value)])
+  return {
+    ...schema,
+    properties: { signal: {}, raw: {}, ...Object.fromEntries(properties) },
+    additionalProperties: false,
+  }
+}
 
 /**
  * Parses, validates, and wire-decodes positional arguments from `?args=` (reads) or `{ args }`
@@ -57,7 +81,10 @@ function argsProblem(name: string, verb: VerbSignature, args: unknown[]): string
   let validator = validators.get(name)
   if (!validator) {
     validator = new Validator(
-      { ...argsSchema(verb), components: { schemas: manifest.schemas } },
+      {
+        ...argsSchema(verb),
+        components: { schemas: verb.write ? writeSchemas : manifest.schemas },
+      },
       "2020-12",
       false,
     )
@@ -75,7 +102,9 @@ function argsProblem(name: string, verb: VerbSignature, args: unknown[]): string
         ? error
         : best,
     )
-  return `${deepest.instanceLocation.replace(/^#/, "args")}: ${deepest.error}`
+  // A `false` schema only comes from `additionalProperties: false`.
+  const error = deepest.keyword === "false" ? "unknown key" : deepest.error
+  return `${deepest.instanceLocation.replace(/^#/, "args")}: ${error}`
 }
 
 /**

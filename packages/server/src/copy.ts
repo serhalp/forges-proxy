@@ -6,13 +6,15 @@ export const SUMMARY =
 
 export function accessNote(mode: AccessMode): string {
   return mode === "public"
-    ? "This is a public, read-only instance: it routes no write or account verbs, nor reads that need elevated access."
+    ? "This is a public, read-only instance: it routes no write or account verbs, reads that need elevated access, CI logs, or asset downloads."
     : "Send the proxy secret as `Authorization: Bearer <secret>`."
 }
 
 export const CALLING = `\`GET /{forge}/{instance}/{verb}?args=<json array>\` calls a read verb, and \`POST\` with \`{ "args": [...] }\` calls a write verb. \`args\` is a JSON array of positional arguments matching the \`ForgeProvider\` method signature, validated against the operation schema. Use \`null\` to skip an optional positional argument. Binary values are encoded as \`{ "$bytes": "<base64>" }\` and dates as \`{ "$date": "<ISO 8601>" }\`.
 
-Listing endpoints return a single page (\`{ items, cursor }\`). Pass \`cursor\` back in the options argument to fetch the next page.`
+A write with an unknown key in its options or input is rejected with a 400. Reads ignore unknown options.
+
+Listing endpoints return a single page (\`{ items, cursor }\`). Pass \`cursor\` back in the options argument to fetch the next page. Reading a feed again before the forge allows it returns a \`429\`; the empty \`throttled\` page is only returned to callers that pass \`cursor.etag\`.`
 
 export const CLIENT_URL = "https://npmx.dev/package/@forges-proxy/client"
 export const SERVER_URL = "https://npmx.dev/package/@forges-proxy/server"

@@ -11,6 +11,9 @@ import type {
 import {
   can,
   ForgeApiError,
+  ForgeError,
+  ForgeNetworkError,
+  ForgeTimeoutError,
   StreamClosedError,
   support,
   UnknownForgeError,
@@ -108,14 +111,16 @@ type RemoteVerb = Omit<ProxyMeta["verbs"][number], "name">
 
 /** Fetches the proxy's metadata (`GET /_meta`), for reuse with {@link discoverProviders}. */
 export async function fetchProxyMeta(options: ProxyOptions): Promise<ProxyMeta> {
-  const transport = transportFor(options)
-  const response = await transport.fetch(new URL("_meta", transport.url).href, {
-    headers: transport.headers,
-  })
+  return readMeta(transportFor(options), {})
+}
+
+async function readMeta(transport: Transport, origin: object): Promise<ProxyMeta> {
+  const url = new URL("_meta", transport.url).href
+  const response = await transport.fetch(url, { headers: transport.headers }, origin)
   if (!response.ok) {
-    throw await toError(response, {})
+    throw await toError(response, origin)
   }
-  return v.parse(Meta, await response.json())
+  return v.parse(Meta, await transport.json(response, {}, origin))
 }
 
 /**
@@ -245,12 +250,16 @@ function checkVersion(wire: number | undefined, options: ProxyOptions): void {
   }
 }
 
+type Sent = RequestInit & { signal?: AbortSignal }
+
 interface Transport {
   proxy: ProxyOptions
   url: string
   headers: Record<string, string>
-  /** `fetch` wrapper that applies the request timeout. */
-  fetch: FetchLike
+  /** Applies the request timeout, and rejects as a direct provider does when the proxy can't be reached. */
+  fetch: (url: string, init: Sent, origin: object) => Promise<Response>
+  /** Reads a response's JSON body, rejecting like `fetch` when the connection fails midway. */
+  json: (response: Response, init: Sent, origin: object) => Promise<unknown>
   /** Unwrapped `fetch` without a timeout, used for long-lived SSE streams. */
   stream: FetchLike
 }
@@ -258,18 +267,38 @@ interface Transport {
 function transportFor(options: ProxyOptions): Transport {
   const stream = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
   const timeout = options.timeout ?? 30_000
+  const settle = async <T>(work: Promise<T>, signal: AbortSignal | undefined, origin: object) => {
+    try {
+      return await work
+    } catch (cause) {
+      signal?.throwIfAborted()
+      // A body that isn't JSON arrived intact, so it's no transport failure.
+      if (cause instanceof ForgeError || cause instanceof SyntaxError) {
+        throw cause
+      }
+      if (isObject(cause) && "name" in cause && cause.name === "TimeoutError") {
+        const message = `forges-proxy did not answer within ${timeout}ms`
+        throw new ForgeTimeoutError(message, timeout, origin, { cause })
+      }
+      const reason = cause instanceof Error ? cause.message : String(cause)
+      throw new ForgeNetworkError(`Request to forges-proxy failed: ${reason}`, origin, { cause })
+    }
+  }
+  // `Request` throws on a bad URL or secret now, so calls don't report it as a retryable network failure.
+  const { headers } = new Request(options.url, {
+    headers: options.secret ? { authorization: `Bearer ${options.secret}` } : {},
+  })
   return {
     proxy: options,
     // Ensure a trailing slash so relative URL resolution works when the proxy is mounted under a subpath.
     url: options.url.endsWith("/") ? options.url : `${options.url}/`,
-    headers: options.secret ? { authorization: `Bearer ${options.secret}` } : {},
-    fetch: (input, init = {}) =>
-      stream(input, {
-        ...init,
-        signal: init.signal
-          ? AbortSignal.any([init.signal, AbortSignal.timeout(timeout)])
-          : AbortSignal.timeout(timeout),
-      }),
+    headers: Object.fromEntries(headers),
+    fetch: (url, init, origin) => {
+      const deadline = AbortSignal.timeout(timeout)
+      const signal = init.signal ? AbortSignal.any([init.signal, deadline]) : deadline
+      return settle(stream(url, { ...init, signal }), init.signal, origin)
+    },
+    json: (response, init, origin) => settle(response.json(), init.signal, origin),
     stream,
   }
 }
@@ -306,13 +335,7 @@ function remoteProvider(
 
   /** Re-fetches `GET /_meta` to update this provider's capabilities. */
   async function refreshCapabilities(): Promise<ForgeCapabilities> {
-    const response = await options.fetch(new URL("_meta", options.url).href, {
-      headers: options.headers,
-    })
-    if (!response.ok) {
-      throw await toError(response, origin)
-    }
-    const meta = v.parse(Meta, await response.json())
+    const meta = await readMeta(options, origin)
     checkVersion(meta.wire, options.proxy)
     const own = meta.providers.find((entry) => entry.forge === forge && entry.instance === instance)
     if (!own) {
@@ -337,7 +360,10 @@ function remoteProvider(
       signal = given instanceof AbortSignal ? given : undefined
       sent = args.with(at, rest)
     }
-    sent = canonical(sent, at)
+    // Writes are never cached, and some clear a field with a trailing `undefined` (`setMilestone()`).
+    if (!write) {
+      sent = canonical(sent, at)
+    }
     const url = new URL(
       `${encodeURIComponent(forge)}/${encodeURIComponent(instance)}/${verb}`,
       options.url,
@@ -345,12 +371,13 @@ function remoteProvider(
     if (!write) {
       url.searchParams.set("args", JSON.stringify(encode(sent)))
     }
-    const response = await options.fetch(url.href, {
+    const init = {
       method: write ? "POST" : "GET",
       headers: write ? { ...options.headers, "content-type": "application/json" } : options.headers,
       ...(write ? { body: JSON.stringify({ args: encode(sent) }) } : {}),
       signal,
-    })
+    }
+    const response = await options.fetch(url.href, init, origin)
     remember(response)
     if (!versionChecked) {
       versionChecked = true
@@ -365,7 +392,7 @@ function remoteProvider(
     if (response.headers.get("content-type") === "application/octet-stream") {
       return response.body
     }
-    return decode(await response.json())
+    return decode(await options.json(response, init, origin))
   }
 
   function listing(verb: string, at: number, args: unknown[]): ForgeListing<unknown> {
@@ -387,9 +414,13 @@ function remoteProvider(
       `${encodeURIComponent(forge)}/${encodeURIComponent(instance)}/sources.stream`,
       options.url,
     )
-    const response = await options.stream(url.href, {
-      headers: { ...options.headers, ...(cursor ? { "last-event-id": cursor } : {}) },
-      signal,
+    // As direct providers do, report a failed connection with the cursor to resume from.
+    const broken = (cause: unknown) =>
+      new StreamClosedError(`The stream from ${instance} broke`, cursor, origin, { cause })
+    const headers = { ...options.headers, ...(cursor ? { "last-event-id": cursor } : {}) }
+    const response = await options.stream(url.href, { headers, signal }).catch((error: unknown) => {
+      signal?.throwIfAborted()
+      throw broken(error)
     })
     if (!response.ok) {
       throw await toError(response, origin)
@@ -404,12 +435,14 @@ function remoteProvider(
         if (message.event === "error") {
           throw errorFrom(JSON.parse(message.data), 502, origin)
         }
+        const event = decode(JSON.parse(message.data))
+        // Advance only past events that decode, or resuming would skip the bad one.
         cursor = message.id ?? cursor
-        yield { event: decode(JSON.parse(message.data)), cursor }
+        yield { event, cursor }
       }
     } catch (error) {
       if (signal?.aborted) return
-      throw error
+      throw error instanceof ForgeError || error instanceof SyntaxError ? error : broken(error)
     }
     if (signal?.aborted) return
     throw new StreamClosedError(`The stream from ${instance} closed`, cursor, origin)
@@ -522,11 +555,12 @@ async function toError(response: Response, origin: object): Promise<Error> {
 function errorFrom(json: unknown, status: number, origin: object): Error {
   const body = v.safeParse(ErrorBody, json)
   const {
-    name = "ForgeApiError",
+    name,
     message = `The proxy answered ${status}`,
     ...fields
   } = body.success ? body.output.error : {}
-  const Class = ERRORS.get(name)
+  // An error without a name comes from the proxy's host or CDN, not the proxy itself.
+  const Class = name && ERRORS.get(name)
   if (!Class) {
     return new ForgeApiError(message, status, "", origin)
   }

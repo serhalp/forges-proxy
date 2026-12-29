@@ -55,7 +55,12 @@ reports all verbs as supported from `can()`, and any verb not routed by the prox
 ## Timeouts
 
 Requests to the proxy time out after `timeout` milliseconds (default `30000`); `sources.stream()`
-connections do not time out.
+connections do not time out. A timeout rejects with `ForgeTimeoutError`, and a failed connection
+with `ForgeNetworkError`. Either can happen after the proxy has applied a write, so check before
+retrying one. If you abort a call yourself, it rejects with your signal's reason.
+
+Two cases differ: `sources.stream()` throws `StreamClosedError` if it can't connect and ends quietly
+when aborted once connected, and reading a binary download's stream throws the runtime's own errors.
 
 ## Synchronous helpers
 
@@ -77,3 +82,6 @@ Listings fetch one page per HTTP request, upstream errors are reconstructed into
 subclasses, and verbs not routed by the proxy reject with `UnsupportedOperationError`. When the
 proxy speaks another `forges` wire format, the client warns once; pass `versionMismatch: "throw"` to
 fail instead. `proxyProvider()` checks the wire format the proxy reports on its first response.
+
+Reading a feed again too soon rejects with `RateLimitedError`, where `forges` alone returns an empty
+`throttled` page, unless you pass `cursor.etag` or `force: true`.

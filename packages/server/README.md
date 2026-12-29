@@ -39,8 +39,9 @@ configured from `process.env` on its first request.
 | `anonymousForges` | `false`                                                 | Also serve, anonymously, every forge `env` doesn't configure that supports unauthenticated reads at its default instance. Intended for public instances. |
 | `forges`          | built from `env`                                        | A `Forges` registry to serve instead of building providers from `env`.                                                                                   |
 | `fetch`           | `fetch`                                                 | The `fetch` providers use, e.g. one that caches upstream responses.                                                                                      |
-| `purge`           | none; cached entries expire by age                      | `(tags) => Promise<void>`. Purges CDN cache entries by tag when a webhook delivery reports changes.                                                      |
+| `purge`           | none; cached entries expire by age                      | `(tags) => Promise<void>`. Purges CDN cache tags on webhook deliveries to public instances. Failures are logged and `handleEvents` still runs.           |
 | `handleEvents`    | none                                                    | `(events, { forge, instance }) => void \| Promise<void>`. Called with verified webhook events after purging, and awaited; throwing answers `500`.        |
+| `maxWebhookBytes` | 25 MB                                                   | Larger webhook deliveries get a `413`. They are buffered to verify their signature, so lower this if memory is tight.                                    |
 | `cdnHeaders`      | `standardCdnHeaders` (`CDN-Cache-Control`, `Cache-Tag`) | `({ cacheControl, tags }) => headers`. Formats the CDN cache headers of cacheable public reads, e.g. for a CDN's own header names.                       |
 | `logger`          | errors to `console.error`, no request logs              | `{ error(event), info?(event) }`, such as `console`, pino, or evlog's `log`. Pass the object itself, not unbound methods.                                |
 
