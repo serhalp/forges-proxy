@@ -14,7 +14,7 @@ export const CALLING = `\`GET /{forge}/{instance}/{verb}?args=<json array>\` cal
 
 A write with an unknown key in its options or input is rejected with a 400. Reads ignore unknown options.
 
-Listing endpoints return a single page (\`{ items, cursor }\`). Pass \`cursor\` back in the options argument to fetch the next page.`
+Listing endpoints return a single page (\`{ items, cursor }\`). Pass \`cursor\` back in the options argument to fetch the next page. Reading a feed again before the forge allows it returns a \`429\`; the empty \`throttled\` page is only returned to callers that pass \`cursor.etag\`.`
 
 export const CLIENT_URL = "https://npmx.dev/package/@forges-proxy/client"
 export const SERVER_URL = "https://npmx.dev/package/@forges-proxy/server"

@@ -366,6 +366,39 @@ describe("private listings", () => {
   })
 })
 
+describe("throttled feeds", () => {
+  const feed = { forge: "github", instance: "github.com", owner: "o", name: "r" }
+  const events = async (server: ReturnType<typeof createServer>, options: object) => {
+    const url = new URL("http://proxy.test/github/github.com/repos.events")
+    url.searchParams.set("args", JSON.stringify([feed, options]))
+    return server.fetch(new Request(url, { headers: { authorization: "Bearer s" } }))
+  }
+
+  for (const mode of [{ FORGES_PROXY_PUBLIC: "1" }, { FORGES_PROXY_SECRET: "s" }]) {
+    it(`answers 429 rather than an empty page, given ${Object.keys(mode)[0]}`, async () => {
+      const server = createServer({
+        env: { ...mode, FORGES_GITHUB_ENABLED: "1" },
+        fetch: async () => Response.json([], { headers: { "x-poll-interval": "60", etag: '"a"' } }),
+      })
+      assert.equal((await events(server, {})).status, 200)
+      const throttled = await events(server, { perPage: 5 })
+      assert.equal(throttled.status, 429)
+      assert.equal(throttled.headers.get("cache-control"), "no-store")
+      const retryAfter = Number(throttled.headers.get("retry-after"))
+      assert.ok(retryAfter > 0 && retryAfter <= 60, String(retryAfter))
+      assert.equal((await errorOf(throttled)).name, "RateLimitedError")
+      // A poller that sent its `etag` has the earlier items, so it can use the empty page.
+      const polled = await events(server, { cursor: { etag: '"a"' } })
+      assert.equal(polled.status, 200)
+      assert.equal(polled.headers.get("cache-control"), "private, no-store")
+      assert.equal(polled.headers.get("cdn-cache-control"), null)
+      const page = v.parse(v.object({ throttled: v.boolean() }), await polled.json())
+      assert.equal(page.throttled, true)
+      assert.equal((await events(server, { force: true })).status, 200)
+    })
+  }
+})
+
 describe("dispatch", () => {
   env({ FORGES_PROXY_SECRET: "s3cret" })
   const authorization = { authorization: "Bearer s3cret" }
