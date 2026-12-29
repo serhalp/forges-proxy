@@ -177,7 +177,7 @@ importers:
         version: 26.6.12
       evlog:
         specifier: 2.37.2
-        version: 2.37.2(fastify@5.12.8)(hono@4.13.28)
+        version: 2.37.2(fastify@5.12.10)(hono@4.13.28)
       forges:
         specifier: 0.4.1
         version: 0.4.1
@@ -210,7 +210,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
+        version: 2.35.1(fastify@5.12.10)(hono@4.13.28)
     devDependencies:
       cf:
         specifier: 1.0.0
@@ -226,7 +226,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
+        version: 2.35.1(fastify@5.12.10)(hono@4.13.28)
       srvx:
         specifier: 1.0.8
         version: 1.0.8
@@ -237,8 +237,8 @@ importers:
         specifier: ^0.1.0-alpha.5
         version: link:../../packages/server
       fastify:
-        specifier: 5.12.8
-        version: 5.12.8
+        specifier: 5.12.10
+        version: 5.12.10
       srvx:
         specifier: 1.0.8
         version: 1.0.8
@@ -265,7 +265,7 @@ importers:
         version: 4.0.4
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
+        version: 2.35.1(fastify@5.12.10)(hono@4.13.28)
 
   demos/netlify-server:
     dependencies:
@@ -277,7 +277,7 @@ importers:
         version: 4.2.5
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
+        version: 2.35.1(fastify@5.12.10)(hono@4.13.28)
 
   demos/netlify-serverless:
     dependencies:
@@ -292,7 +292,7 @@ importers:
         version: 6.1.2
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
+        version: 2.35.1(fastify@5.12.10)(hono@4.13.28)
 
   demos/nitro:
     dependencies:
@@ -319,7 +319,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.35.1
-        version: 2.35.1(fastify@5.12.8)(hono@4.13.28)
+        version: 2.35.1(fastify@5.12.10)(hono@4.13.28)
 
   packages/client:
     dependencies:
@@ -1898,8 +1898,8 @@ packages:
   fast-uri@4.2.3:
     resolution: {integrity: sha512-I1PXwP5eAhlNlcdpjt9CgB59op2ZvZfxw+BkqGFVIUOgNpCVTcTqp3HhTX7brxj5vsip+nSY4nTvff+eIA76hg==}
 
-  fastify@5.12.8:
-    resolution: {integrity: sha512-moP8exb2sCHLUbJkwp+I6C0padhy4D8lp0SdmzY7HhSdZuqm7O/u3o2aq7u8okaQ//33QDzj3G/u+FsSdB8Qzw==}
+  fastify@5.12.10:
+    resolution: {integrity: sha512-ieKIElsU4FcDj/7IQ9y3WivB9MKY7z5c7g3MkKysqb+kW2aG5cQ9SPTY8DD7sM8uqWq1/PidFT/6GczhUZaaMg==}
 
   fastq@1.20.3:
     resolution: {integrity: sha512-XKv5nnLs6nLF71NgiKJLIZFLkPyIEuOselLG7ujZnGrRfQK8HpvY+WqKhAJUAdLomwVHErVS4LfxFlPq0/FTAw==}
@@ -3412,14 +3412,14 @@ snapshots:
 
   eventsource-parser@4.1.4: {}
 
-  evlog@2.35.1(fastify@5.12.8)(hono@4.13.28):
+  evlog@2.35.1(fastify@5.12.10)(hono@4.13.28):
     optionalDependencies:
-      fastify: 5.12.8
+      fastify: 5.12.10
       hono: 4.13.28
 
-  evlog@2.37.2(fastify@5.12.8)(hono@4.13.28):
+  evlog@2.37.2(fastify@5.12.10)(hono@4.13.28):
     optionalDependencies:
-      fastify: 5.12.8
+      fastify: 5.12.10
       hono: 4.13.28
 
   exsolve@1.2.0: {}
@@ -3445,7 +3445,7 @@ snapshots:
 
   fast-uri@4.2.3: {}
 
-  fastify@5.12.8:
+  fastify@5.12.10:
     dependencies:
       '@fastify/ajv-compiler': 4.0.7
       '@fastify/error': 4.2.1
