@@ -6,8 +6,8 @@ import { getRouterParams } from "h3"
 import { accessMode } from "../access.ts"
 import { readArgs } from "../args.ts"
 import type { Context } from "../context.ts"
-import { signPage, signsCursors, unsignedCursor } from "../cursors.ts"
-import { errorResponse, proxyError } from "../errors.ts"
+import { foreignCursor, signPage, signsCursors, unsignedCursor } from "../cursors.ts"
+import { abortedResponse, errorResponse, isAbort, proxyError } from "../errors.ts"
 import { isCacheable, resultResponse } from "../response.ts"
 import { responseTags } from "../tags.ts"
 import { manifest } from "../manifest.ts"
@@ -64,9 +64,11 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
     }
     const scope = `${forge}:${instance}`
     const key = signsCursors(mode, provider) ? await context.cursorKey() : undefined
-    const unsigned = key && (await unsignedCursor(verb, read.args, key, scope))
-    if (unsigned) {
-      return proxyError(400, unsigned)
+    const badCursor =
+      foreignCursor(verb, read.args, provider) ??
+      (key && (await unsignedCursor(verb, read.args, key, scope)))
+    if (badCursor) {
+      return proxyError(400, badCursor)
     }
 
     let result: unknown
@@ -76,7 +78,15 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
         result = await signPage(result, key, scope)
       }
     } catch (error) {
+      if (isAbort(error, event.req.signal)) {
+        return abortedResponse()
+      }
       return withRateLimits(errorResponse(error, context.logger), provider)
+    }
+    // Omit rate-limit budgets from cacheable reads: CDN hits would replay stale ones, and they would
+    // change the `ETag` of an unchanged page.
+    if (isCacheable(verb, mode)) {
+      result = withoutRateLimit(result)
     }
     const tags = responseTags(
       forge,
@@ -90,9 +100,16 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
       tags,
       cdnHeaders: context.cdnHeaders,
     })
-    // Omit `forges-rate-limits` on cacheable public reads so CDN cache hits do not replay stale budgets.
     return isCacheable(verb, mode) ? response : withRateLimits(response, provider)
   }
+}
+
+function withoutRateLimit(page: unknown): unknown {
+  if (typeof page !== "object" || page === null || !("rateLimit" in page)) {
+    return page
+  }
+  const { rateLimit: _rateLimit, ...rest } = page
+  return rest
 }
 
 /**
