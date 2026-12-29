@@ -294,6 +294,9 @@ Public reads are cached at the CDN, while cache misses make upstream requests to
 an upstream HTTP cache beneath the provider, pass a custom `fetch` implementation to
 `createServer({ fetch })`.
 
+A custom `fetch` replaces the one in `forges`, which on Node.js blocks requests to private networks
+(SSRF). Yours needs to do the same.
+
 ## Logging
 
 By default, the server only logs unhandled errors and `purge` and `handleEvents` failures to

@@ -30,7 +30,7 @@ const KINDS = Object.entries({
  */
 export function providers(
   env: Env,
-  options: { fetch: FetchLike; anonymous: boolean; logger: Logger },
+  options: { fetch?: FetchLike | undefined; anonymous: boolean; logger: Logger },
 ): Forges {
   const defaults = options.anonymous
     ? KINDS.filter((kind) => !Object.keys(env).some((key) => key.startsWith(`${prefix(kind)}_`)))
