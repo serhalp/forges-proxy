@@ -184,18 +184,19 @@ export function proxyProvider(options: ProxyProviderOptions): ForgeProvider {
 }
 
 /** Capability map with all verbs enabled, used by `proxyProvider()` prior to `refreshCapabilities()`. */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-const OPTIMISTIC = Object.fromEntries(
-  Object.entries(
-    Object.groupBy(
-      CAPABILITY_TABLE.flatMap((entry) => entry.verbs ?? []),
-      (verb) => verb.split(".")[0],
-    ),
-  ).map(([namespace, names = []]) => [
-    namespace,
-    Object.fromEntries(names.map((name) => [name.split(".")[1], true])),
-  ]),
-) as unknown as ForgeCapabilities
+const OPTIMISTIC = optimistic()
+
+function optimistic(): ForgeCapabilities {
+  // A loop, as `Object.groupBy()` is missing from browsers that bundlers still target (Safari < 17.4).
+  const namespaces: Record<string, Record<string, true>> = {}
+  for (const verb of CAPABILITY_TABLE.flatMap((entry) => entry.verbs ?? [])) {
+    const [namespace, name] = verb.split(".")
+    namespaces[namespace] ??= {}
+    namespaces[namespace][name] = true
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return namespaces as unknown as ForgeCapabilities
+}
 
 const WEB: Record<
   string,
