@@ -173,12 +173,8 @@ import { createForges } from "forges"
 import { discoverProviders } from "@forges-proxy/client"
 
 const forges = createForges(await discoverProviders({ url: "https://forges.example.com", secret }))
-const repo = await forges.repos.get({
-  forge: "github",
-  instance: "github.com",
-  owner: "danielroe",
-  name: "forges",
-})
+const ref = { forge: "github", instance: "github.com", owner: "danielroe", name: "forges" }
+const repo = await forges.for(ref)?.repos.get(ref)
 ```
 
 `discoverProviders()` returns a provider for every forge configured on the proxy (needed for
