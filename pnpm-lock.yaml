@@ -198,8 +198,8 @@ importers:
         specifier: 2.41.0
         version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300)
       forges:
-        specifier: 0.4.3
-        version: 0.4.3
+        specifier: 0.4.4
+        version: 0.4.4
       knip:
         specifier: 6.59.0
         version: 6.59.0
@@ -350,8 +350,8 @@ importers:
         version: 1.6.0(typescript@7.1.2)
     devDependencies:
       forges:
-        specifier: 0.4.3
-        version: 0.4.3
+        specifier: 0.4.4
+        version: 0.4.4
       srvx:
         specifier: 1.0.8
         version: 1.0.8
@@ -366,7 +366,7 @@ importers:
         version: 4.2.1
       forges:
         specifier: ^0.4.3
-        version: 0.4.3
+        version: 0.4.4
       h3:
         specifier: ^2.1.2
         version: 2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3)
@@ -1847,8 +1847,8 @@ packages:
     resolution: {integrity: sha512-2MftcOVXCs5YII+tXUdSK706AB409+18hNDeQ40caMsruZKs4VEONIea5VykWaeU/0Ajvgzgk2HzlSo3ksBo2Q==}
     engines: {node: '>=20'}
 
-  forges@0.4.3:
-    resolution: {integrity: sha512-MYEhSrE2NP+M7NCMIx//dmFyOkbEv3yxaE6Nre+dqscpeXeYLNM7JN2CuwbvQ4KDZOFJ2V0Ik8s+ZNvO0mN6lQ==}
+  forges@0.4.4:
+    resolution: {integrity: sha512-Cg96yWJcJuFnOvWTqCGq6//EvJ3KfEh+37uiFwqAwXyfigGIfPL/6uxfGrV5PCTvDG9V0KXyOk48B/zD+ABKdg==}
     engines: {node: '>=22.18'}
 
   formatly@0.14.1:
@@ -3337,7 +3337,7 @@ snapshots:
       fast-querystring: 1.1.2
       safe-regex2: 5.1.2
 
-  forges@0.4.3: {}
+  forges@0.4.4: {}
 
   formatly@0.14.1:
     dependencies:
