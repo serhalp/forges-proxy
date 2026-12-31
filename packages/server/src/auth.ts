@@ -1,8 +1,8 @@
 import { timingSafeEqual } from "forges/kit"
 import type { Middleware } from "h3"
-import { accessMode } from "./access.ts"
-import type { Context } from "./context.ts"
-import { proxyError } from "./errors.ts"
+import type { Authenticate, Context, Session } from "./context.ts"
+import { modeFor } from "./context.ts"
+import { isAbort, proxyError } from "./errors.ts"
 
 const OPEN = /^\/(?:_docs|openapi\.json|llms\.txt)?$/
 // Webhook deliveries authenticate using the forge's webhook signature instead of the proxy secret.
@@ -12,8 +12,11 @@ export function auth(context: Context): Middleware {
   return (event) => {
     const { pathname } = event.url
     const open = OPEN.test(pathname) || (event.req.method === "POST" && WEBHOOK.test(pathname))
-    if (open || accessMode(context.env) === "public") {
+    if (open || modeFor(context) === "public") {
       return undefined
+    }
+    if (context.authenticate) {
+      return signIn(context, context.authenticate, event.req)
     }
     const header = event.req.headers.get("authorization") ?? ""
     const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : ""
@@ -26,4 +29,24 @@ export function auth(context: Context): Middleware {
     }
     return undefined
   }
+}
+
+async function signIn(
+  context: Context,
+  authenticate: Authenticate,
+  request: Request,
+): Promise<Response | undefined> {
+  let session: Session | undefined
+  try {
+    session = await authenticate(request)
+  } catch (cause) {
+    if (isAbort(cause, request.signal)) throw cause
+    // Wrapped, as h3 would show the caller an `HTTPError`'s own message and status.
+    throw new Error("authenticate failed", { cause })
+  }
+  if (!session) {
+    return proxyError(401, "Unauthorized", { "www-authenticate": "Bearer" })
+  }
+  context.sessions.set(request, session)
+  return undefined
 }

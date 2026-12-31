@@ -4,7 +4,10 @@ import type { AccessMode } from "./access.ts"
 export const SUMMARY =
   "A self-hosted HTTP caching proxy and credential broker for [`forges`](https://forges.link). It holds forge tokens, caches public reads at the CDN, and exposes a single HTTP API across all configured forges."
 
-export function accessNote(mode: AccessMode): string {
+export function accessNote(mode: AccessMode, perCaller = false): string {
+  if (perCaller) {
+    return "Send the credentials that this instance's operator gave you."
+  }
   return mode === "public"
     ? "This is a public, read-only instance: it routes no write or account verbs, reads that need elevated access, CI logs, or asset downloads."
     : "Send the proxy secret as `Authorization: Bearer <secret>`."

@@ -18,18 +18,29 @@ const PRIVILEGED = new Set([
   "orgs.teams",
 ])
 
-/** Returns true if `name` is routable in `mode` (public mode excludes writes, account verbs, and privileged reads). */
+/**
+ * Returns true if `name` is routable in `mode` (public mode excludes writes, account verbs, and
+ * privileged reads). `perCaller` servers exclude `installations.*`, which covers a whole app.
+ */
 export function isRouted(
   name: string,
   verb: Pick<VerbSignature, "write" | "account">,
   mode: AccessMode,
+  perCaller = false,
 ): boolean {
+  if (perCaller && name.startsWith("installations.")) {
+    return false
+  }
   return mode === "private" || !(verb.write || verb.account || PRIVILEGED.has(name))
 }
 
-export function routedVerb(name: string, mode: AccessMode): VerbSignature | undefined {
+export function routedVerb(
+  name: string,
+  mode: AccessMode,
+  perCaller = false,
+): VerbSignature | undefined {
   const verb = Object.hasOwn(manifest.verbs, name) ? manifest.verbs[name] : undefined
-  return verb && isRouted(name, verb, mode) ? verb : undefined
+  return verb && isRouted(name, verb, mode, perCaller) ? verb : undefined
 }
 
 /** Invokes `name` on `provider` with `args`. For listing verbs, returns the single page from `.page()`. */

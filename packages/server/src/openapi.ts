@@ -61,8 +61,11 @@ const STREAM = {
 export function openApi(
   mode: AccessMode,
   providers: Array<{ forge: string; instance: string }>,
+  perCaller = false,
 ): Record<string, unknown> {
-  const verbs = Object.entries(manifest.verbs).filter(([name, verb]) => isRouted(name, verb, mode))
+  const verbs = Object.entries(manifest.verbs).filter(([name, verb]) =>
+    isRouted(name, verb, mode, perCaller),
+  )
   const enumOf = (values: string[]) =>
     mode === "public" && values.length ? { enum: [...new Set(values)] } : {}
   const pathParams = [
@@ -89,7 +92,7 @@ export function openApi(
       version: serverPackage.version,
       "x-forges-version": manifest.forges,
       "x-forges-wire": manifest.wire,
-      description: intro(mode),
+      description: intro(mode, perCaller),
     },
     ...(mode === "private"
       ? {
@@ -221,10 +224,10 @@ function responses(verb: VerbSignature): Record<string, unknown> {
   }
 }
 
-function intro(mode: AccessMode): string {
+function intro(mode: AccessMode, perCaller: boolean): string {
   return `${SUMMARY}
 
-${accessNote(mode)}
+${accessNote(mode, perCaller)}
 
 ## Calling a verb
 

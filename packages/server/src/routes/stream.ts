@@ -2,6 +2,7 @@ import { UnsupportedOperationError } from "forges"
 import type { EventHandler } from "h3"
 import { EventStream, getRouterParams } from "h3"
 import type { Context } from "../context.ts"
+import { forgesFor, refusal } from "../context.ts"
 import { errorResponse, isAbort, proxyError } from "../errors.ts"
 import { serialize } from "../wire.ts"
 
@@ -16,7 +17,7 @@ const HEARTBEAT_MS = 15_000
 export function streamRoute(context: Context): EventHandler {
   return (event) => {
     const { forge, instance } = getRouterParams(event, { decode: true })
-    const provider = context.forges().for({ forge, instance })
+    const provider = forgesFor(context, event.req).for({ forge, instance })
     if (!provider) {
       return proxyError(404, `No provider is configured for ${forge} on ${instance}`)
     }
@@ -29,26 +30,37 @@ export function streamRoute(context: Context): EventHandler {
     }
     const cursor =
       event.req.headers.get("last-event-id") ?? event.url.searchParams.get("cursor") ?? undefined
-    const stream = new EventStream(event)
-    const closed = new AbortController()
-    stream.onClosed(() => closed.abort())
-    const heartbeat = setInterval(() => void stream.pushComment("heartbeat"), HEARTBEAT_MS)
-    void (async () => {
-      try {
-        for await (const item of provider.sources.stream({ cursor, signal: closed.signal })) {
-          await stream.push({ id: item.cursor, data: serialize(item.event, { raw: false }) })
+    const open = () => {
+      const stream = new EventStream(event)
+      const closed = new AbortController()
+      stream.onClosed(() => closed.abort())
+      const heartbeat = setInterval(() => void stream.pushComment("heartbeat"), HEARTBEAT_MS)
+      void (async () => {
+        try {
+          for await (const item of provider.sources.stream({ cursor, signal: closed.signal })) {
+            await stream.push({ id: item.cursor, data: serialize(item.event, { raw: false }) })
+          }
+        } catch (error) {
+          if (isAbort(error, closed.signal)) return
+          await stream.push({
+            event: "error",
+            data: await errorResponse(error, context.logger).text(),
+          })
+        } finally {
+          clearInterval(heartbeat)
+          await stream.close()
         }
-      } catch (error) {
-        if (isAbort(error, closed.signal)) return
-        await stream.push({
-          event: "error",
-          data: await errorResponse(error, context.logger).text(),
-        })
-      } finally {
-        clearInterval(heartbeat)
-        await stream.close()
-      }
-    })()
-    return stream
+      })()
+      return stream
+    }
+    const call = { forge, instance, verb: "sources.stream", write: false, args: [{ cursor }] }
+    const session = context.sessions.get(event.req)
+    if (!session?.allow) {
+      // Without waiting a tick, in which an event could be missed.
+      return open()
+    }
+    return refusal(session, call, event.req.signal).then((reason) =>
+      reason ? proxyError(403, reason) : open(),
+    )
   }
 }

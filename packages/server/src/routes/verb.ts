@@ -3,10 +3,17 @@ import { RateLimitedError, UnknownForgeError, UnsupportedOperationError } from "
 import { encode } from "forges/wire"
 import type { EventHandler } from "h3"
 import { getRouterParams } from "h3"
-import { accessMode } from "../access.ts"
 import { readArgs } from "../args.ts"
 import type { Context } from "../context.ts"
-import { cursorArg, foreignCursor, signPage, signsCursors, unsignedCursor } from "../cursors.ts"
+import { forgesFor, modeFor, refusal } from "../context.ts"
+import {
+  argsWithoutCursor,
+  cursorArg,
+  foreignCursor,
+  signPage,
+  signsCursors,
+  unsignedCursor,
+} from "../cursors.ts"
 import { abortedResponse, errorResponse, isAbort, proxyError } from "../errors.ts"
 import { isCacheable, resultResponse } from "../response.ts"
 import { responseTags } from "../tags.ts"
@@ -33,8 +40,9 @@ export function verbRoute(context: Context): EventHandler {
 function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => Promise<Response> {
   return async (event) => {
     const { forge, instance, verb: name } = getRouterParams(event, { decode: true })
-    const mode = accessMode(context.env)
-    const verb = routedVerb(name, mode)
+    const mode = modeFor(context)
+    const session = context.sessions.get(event.req)
+    const verb = routedVerb(name, mode, !!context.authenticate)
     if (!verb) {
       // Known `forges` verbs that are disabled in the current access mode return 501 `UnsupportedOperationError`.
       return Object.hasOwn(manifest.verbs, name)
@@ -48,7 +56,7 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
     if (event.req.method !== allowed) {
       return proxyError(405, `Use ${allowed} for ${name}`, { allow: allowed })
     }
-    const provider = context.forges().for({ forge, instance })
+    const provider = forgesFor(context, event.req).for({ forge, instance })
     if (!provider) {
       return errorResponse(
         new UnknownForgeError(`No provider is configured for ${forge} on ${instance}`, {
@@ -62,8 +70,16 @@ function dispatcher(context: Context): (event: Parameters<EventHandler>[0]) => P
     if ("problem" in read) {
       return proxyError(400, read.problem)
     }
-    const scope = `${forge}:${instance}`
-    const key = signsCursors(mode, provider) ? await context.cursorKey() : undefined
+    const call = { forge, instance, verb: name, write: verb.write, args: read.args }
+    const refused = await refusal(session, call, event.req.signal)
+    if (refused) {
+      return proxyError(403, refused)
+    }
+    // `allow` sees the arguments but the provider follows `nextUrl`, so the two must stay together.
+    const scope = session
+      ? JSON.stringify([forge, instance, name, session.caller, argsWithoutCursor(verb, read.args)])
+      : `${forge}:${instance}`
+    const key = session || signsCursors(mode, provider) ? await context.cursorKey() : undefined
     const badCursor =
       foreignCursor(verb, read.args, provider) ??
       (key && (await unsignedCursor(verb, read.args, key, scope)))

@@ -35,9 +35,10 @@ configured from `process.env` on its first request.
 
 | Option            | Default                                                 | Description                                                                                                                                              |
 | ----------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env`             | `process.env`                                           | `FORGES_*` and `FORGES_PROXY_*` variables. `FORGES_PROXY_*` are read per request; providers are built once, on the first request.                        |
+| `env`             | `process.env`                                           | `FORGES_*` and `FORGES_PROXY_*` variables. The access mode is read per request; providers and the cursor key are built once, on first use.               |
 | `anonymousForges` | `false`                                                 | Also serve, anonymously, every forge `env` doesn't configure that supports unauthenticated reads at its default instance. Intended for public instances. |
 | `forges`          | built from `env`                                        | A `Forges` registry to serve instead of building providers from `env`.                                                                                   |
+| `authenticate`    | none; `FORGES_PROXY_*` sets the access mode             | `(request) => { caller, forges, allow? } \| undefined`, or a promise. Serves each caller from their own `Forges` registry; `undefined` answers `401`.    |
 | `fetch`           | `fetch`                                                 | The `fetch` providers use, e.g. one that caches upstream responses.                                                                                      |
 | `purge`           | none; cached entries expire by age                      | `(tags) => Promise<void>`. Purges CDN cache tags on webhook deliveries to public instances. Failures are logged and `handleEvents` still runs.           |
 | `handleEvents`    | none                                                    | `(events, { forge, instance }) => void \| Promise<void>`. Called with verified webhook events after purging, and awaited; throwing answers `500`.        |
@@ -46,7 +47,7 @@ configured from `process.env` on its first request.
 | `logger`          | errors to `console.error`, no request logs              | `{ error(event), info?(event) }`, such as `console`, pino, or evlog's `log`. Pass the object itself, not unbound methods.                                |
 
 The package also exports `standardCdnHeaders` and the types `ServerOptions`, `Server`, `Env`,
-`Purge`, `HandleEvents`, `CdnHeaders`, and `Logger`.
+`Purge`, `HandleEvents`, `CdnHeaders`, `Logger`, `Authenticate`, `Session`, `Call`, and `Allowed`.
 
 ## Deploy
 
