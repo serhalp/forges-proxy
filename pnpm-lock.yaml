@@ -196,7 +196,7 @@ importers:
         version: 26.6.12
       evlog:
         specifier: 2.41.0
-        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300)
+        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
       forges:
         specifier: 0.4.4
         version: 0.4.4
@@ -229,7 +229,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.41.0
-        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300)
+        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
     devDependencies:
       cf:
         specifier: 1.4.0
@@ -245,7 +245,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.41.0
-        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300)
+        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
       srvx:
         specifier: 1.0.8
         version: 1.0.8
@@ -284,7 +284,7 @@ importers:
         version: 4.0.4
       evlog:
         specifier: 2.41.0
-        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300)
+        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
 
   demos/netlify-server:
     dependencies:
@@ -296,7 +296,7 @@ importers:
         version: 4.2.5
       evlog:
         specifier: 2.41.0
-        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300)
+        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
 
   demos/netlify-serverless:
     dependencies:
@@ -311,7 +311,7 @@ importers:
         version: 6.2.0
       evlog:
         specifier: 2.41.0
-        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300)
+        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
 
   demos/nitro:
     dependencies:
@@ -319,8 +319,8 @@ importers:
         specifier: ^0.1.0-alpha.5
         version: link:../../packages/server
       nitro:
-        specifier: 3.0.26122300
-        version: 3.0.26122300
+        specifier: 3.0.26123000
+        version: 3.0.26123000
 
   demos/node:
     dependencies:
@@ -338,7 +338,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.41.0
-        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300)
+        version: 2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
 
   packages/client:
     dependencies:
@@ -1931,8 +1931,8 @@ packages:
       kerberos:
         optional: true
 
-  nitro@3.0.26122300:
-    resolution: {integrity: sha512-VSoemesx9g+tH+/HjroMywLaBc8XEBoQf3GKKf4r/ihlxM2OfBnIhVXl9Yj3LpTj2qvgufd3DLDB/OOEJ2oavQ==}
+  nitro@3.0.26123000:
+    resolution: {integrity: sha512-1Y83TpkCleMoT+ol9HLqJizjnjcdW6Ppa9ijjEOzle/hN2SRrbM6fT/fOiFKur5RbDbj47N4EqHKBUyyRLP7Wg==}
     engines: {node: '>=22.22.0'}
     hasBin: true
 
@@ -3266,19 +3266,19 @@ snapshots:
 
   eventsource-parser@4.1.4: {}
 
-  evlog@2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300):
+  evlog@2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000):
     optionalDependencies:
       fastify: 5.12.10
       h3: 2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3)
       hono: 4.13.28
-      nitro: 3.0.26122300
+      nitro: 3.0.26123000
 
-  evlog@2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26122300):
+  evlog@2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000):
     optionalDependencies:
       fastify: 5.12.10
       h3: 2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3)
       hono: 4.13.28
-      nitro: 3.0.26122300
+      nitro: 3.0.26123000
 
   fast-decode-uri-component@1.0.1: {}
 
@@ -3433,7 +3433,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  nitro@3.0.26122300:
+  nitro@3.0.26123000:
     dependencies:
       crossws: 0.4.17(srvx@1.0.11)
       env-runner: 0.3.15
