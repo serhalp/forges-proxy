@@ -62,7 +62,7 @@
     "h3": "^2.1.2"
   },
   "devDependencies": {
-    "srvx": "1.0.8",
+    "srvx": "1.0.11",
     "tsdown": "0.23.13",
     "valibot": "1.6.0"
   },

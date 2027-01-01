@@ -245,10 +245,10 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.42.0
-        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
+        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
       srvx:
-        specifier: 1.0.8
-        version: 1.0.8
+        specifier: 1.0.11
+        version: 1.0.11
 
   demos/fastify:
     dependencies:
@@ -259,8 +259,8 @@ importers:
         specifier: 5.12.10
         version: 5.12.10
       srvx:
-        specifier: 1.0.8
-        version: 1.0.8
+        specifier: 1.0.11
+        version: 1.0.11
 
   demos/hono:
     dependencies:
@@ -271,8 +271,8 @@ importers:
         specifier: 4.13.28
         version: 4.13.28
       srvx:
-        specifier: 1.0.8
-        version: 1.0.8
+        specifier: 1.0.11
+        version: 1.0.11
 
   demos/netlify-edge:
     dependencies:
@@ -328,8 +328,8 @@ importers:
         specifier: ^0.1.0-alpha.5
         version: link:../../packages/server
       srvx:
-        specifier: 1.0.8
-        version: 1.0.8
+        specifier: 1.0.11
+        version: 1.0.11
 
   demos/vercel:
     dependencies:
@@ -353,8 +353,8 @@ importers:
         specifier: 0.4.4
         version: 0.4.4
       srvx:
-        specifier: 1.0.8
-        version: 1.0.8
+        specifier: 1.0.11
+        version: 1.0.11
       tsdown:
         specifier: 0.23.13
         version: 0.23.13(typescript@7.1.2)
@@ -369,11 +369,11 @@ importers:
         version: 0.4.4
       h3:
         specifier: ^2.1.2
-        version: 2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3)
+        version: 2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3)
     devDependencies:
       srvx:
-        specifier: 1.0.8
-        version: 1.0.8
+        specifier: 1.0.11
+        version: 1.0.11
       tsdown:
         specifier: 0.23.13
         version: 0.23.13(typescript@7.1.2)
@@ -2251,11 +2251,6 @@ packages:
     engines: {node: '>=20.16.0'}
     hasBin: true
 
-  srvx@1.0.8:
-    resolution: {integrity: sha512-ngFS/J6St4PJfHRHGjr78xkPPtbyXtdMOLNE4x/XZunEK3OhV7aGUWMHf9WTUEy6wm1U0W4okkd82ZFFWRVQTw==}
-    engines: {node: '>=20.16.0'}
-    hasBin: true
-
   strip-json-comments@5.0.3:
     resolution: {integrity: sha512-1tB5mhVo7U+ETBKNf92xT4hrQa3pm0MZ0PQvuDnWgAAGHDsfp4lPSpiS6psrSiet87wyGPh9ft6wmhOMQ0hDiw==}
     engines: {node: '>=14.16'}
@@ -3211,11 +3206,6 @@ snapshots:
     optionalDependencies:
       srvx: 1.0.11
 
-  crossws@0.4.17(srvx@1.0.8):
-    optionalDependencies:
-      srvx: 1.0.8
-    optional: true
-
   defu@6.1.7: {}
 
   dequal@2.0.3: {}
@@ -3270,13 +3260,6 @@ snapshots:
     optionalDependencies:
       fastify: 5.12.10
       h3: 2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3)
-      hono: 4.13.28
-      nitro: 3.0.26123000
-
-  evlog@2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000):
-    optionalDependencies:
-      fastify: 5.12.10
-      h3: 2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3)
       hono: 4.13.28
       nitro: 3.0.26123000
 
@@ -3368,14 +3351,6 @@ snapshots:
       srvx: 1.0.11
     optionalDependencies:
       crossws: 0.4.17(srvx@1.0.11)
-      ocache: 0.3.3
-
-  h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3):
-    dependencies:
-      rou3: 1.0.0
-      srvx: 1.0.11
-    optionalDependencies:
-      crossws: 0.4.17(srvx@1.0.8)
       ocache: 0.3.3
 
   hono@4.13.28: {}
@@ -3691,8 +3666,6 @@ snapshots:
   split2@4.2.0: {}
 
   srvx@1.0.11: {}
-
-  srvx@1.0.8: {}
 
   strip-json-comments@5.0.3: {}
 

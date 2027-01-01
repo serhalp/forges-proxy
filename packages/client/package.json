@@ -65,7 +65,7 @@
   },
   "devDependencies": {
     "forges": "0.4.4",
-    "srvx": "1.0.8",
+    "srvx": "1.0.11",
     "tsdown": "0.23.13"
   },
   "peerDependencies": {
