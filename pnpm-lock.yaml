@@ -280,8 +280,8 @@ importers:
         specifier: ^0.1.0-alpha.5
         version: link:../../packages/server
       '@netlify/edge-functions':
-        specifier: 4.0.4
-        version: 4.0.4
+        specifier: 5.1.1
+        version: 5.1.1
       evlog:
         specifier: 2.42.0
         version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
@@ -830,8 +830,8 @@ packages:
     resolution: {integrity: sha512-ArO1cjRaPe5yJCRc4jXI57EonTYjsTXJyAUzqAmH5zDQIN3veDN28qsIFwleHGXI1teyS5qa8gjPb3igUyOjHw==}
     engines: {node: '>=22.12.0'}
 
-  '@netlify/edge-functions@4.0.4':
-    resolution: {integrity: sha512-OGPI1E8hjKcmXejKvzf/t7KQAcZjS1YqNujL9sohLC3iD2kWu8I0p0Athgk4lGjvner4BWegqBfuYLaPL5RveQ==}
+  '@netlify/edge-functions@5.1.1':
+    resolution: {integrity: sha512-OiCXjWl423lYJKylIsNb/yv2JFllVGSKhVuOOqyRtg2yOBM0nZUL0DDdsR5X90HfAUZ38JavtKFgViMGsQh7UQ==}
     engines: {node: '>=22.12.0'}
 
   '@netlify/functions@6.2.0':
@@ -848,6 +848,10 @@ packages:
 
   '@netlify/types@3.3.1':
     resolution: {integrity: sha512-LwPy3VpwMTETniJEgLr67yP8Rt8eORZaQ/NwVXhOOkv9q1F2SANSoJbfkhEmyLpwQ/aoPTAi0bULBDlFHXwEQA==}
+    engines: {node: '>=22.12.0'}
+
+  '@netlify/types@4.1.0':
+    resolution: {integrity: sha512-7ZEBvOy3HeOLXfEyFRv22+OZEWXH6AzPckPt6W9chKDKIchOlwgDwdWDbP+SwomRMa6tuu8b1y+mrKCf1C34/Q==}
     engines: {node: '>=22.12.0'}
 
   '@oxc-parser/binding-android-arm-eabi@0.162.0':
@@ -2722,9 +2726,9 @@ snapshots:
     dependencies:
       '@netlify/runtime-utils': 3.2.1
 
-  '@netlify/edge-functions@4.0.4':
+  '@netlify/edge-functions@5.1.1':
     dependencies:
-      '@netlify/types': 3.3.1
+      '@netlify/types': 4.1.0
 
   '@netlify/functions@6.2.0':
     dependencies:
@@ -2736,6 +2740,8 @@ snapshots:
   '@netlify/runtime-utils@3.2.1': {}
 
   '@netlify/types@3.3.1': {}
+
+  '@netlify/types@4.1.0': {}
 
   '@oxc-parser/binding-android-arm-eabi@0.162.0':
     optional: true
