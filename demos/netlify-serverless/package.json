@@ -9,6 +9,6 @@
     "@forges-proxy/server": "^0.1.0-alpha.5",
     "@netlify/cache": "4.2.5",
     "@netlify/functions": "6.2.0",
-    "evlog": "2.41.0"
+    "evlog": "2.42.0"
   }
 }
