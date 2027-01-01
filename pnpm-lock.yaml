@@ -307,8 +307,8 @@ importers:
         specifier: 4.2.5
         version: 4.2.5
       '@netlify/functions':
-        specifier: 6.2.0
-        version: 6.2.0
+        specifier: 7.1.1
+        version: 7.1.1
       evlog:
         specifier: 2.42.0
         version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
@@ -822,10 +822,6 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
 
-  '@netlify/cache@4.2.2':
-    resolution: {integrity: sha512-465pszTiI4m5b+K92Akg3F2Bh59FQWWV5jPEOwDdwcWdsCRwWkYlzhFD5kJc9mFGj8snaQ0SShFEK+BVJxM3bw==}
-    engines: {node: '>=22.12.0'}
-
   '@netlify/cache@4.2.5':
     resolution: {integrity: sha512-ArO1cjRaPe5yJCRc4jXI57EonTYjsTXJyAUzqAmH5zDQIN3veDN28qsIFwleHGXI1teyS5qa8gjPb3igUyOjHw==}
     engines: {node: '>=22.12.0'}
@@ -834,12 +830,8 @@ packages:
     resolution: {integrity: sha512-OGPI1E8hjKcmXejKvzf/t7KQAcZjS1YqNujL9sohLC3iD2kWu8I0p0Athgk4lGjvner4BWegqBfuYLaPL5RveQ==}
     engines: {node: '>=22.12.0'}
 
-  '@netlify/functions@6.2.0':
-    resolution: {integrity: sha512-aKbKyplGEHyXaemjXK/wFtomwduWfgXw5Ai4L0DL8muxMgFe0SP9McKO+cXSntoOosR6P7a7tnKG7piWYK9Cpg==}
-    engines: {node: '>=22.12.0'}
-
-  '@netlify/runtime-utils@3.1.0':
-    resolution: {integrity: sha512-mzlRsXQCo9a9Y4W/jiKvPrDOgmoVu+QIsQ2Lehi7hFJD7KlvEsCucJ2i1DOgN3LpYVbo8gyrxmGZFT2Jlf6SHA==}
+  '@netlify/functions@7.1.1':
+    resolution: {integrity: sha512-LCfz+px+NaCYsIwMVtiinWtLThPndVJfP92cp3smT+nEVr4tNnt+HfftUbZEa//ID2hDjZxwIkB9D1aROBMV+g==}
     engines: {node: '>=22.12.0'}
 
   '@netlify/runtime-utils@3.2.1':
@@ -848,6 +840,10 @@ packages:
 
   '@netlify/types@3.3.1':
     resolution: {integrity: sha512-LwPy3VpwMTETniJEgLr67yP8Rt8eORZaQ/NwVXhOOkv9q1F2SANSoJbfkhEmyLpwQ/aoPTAi0bULBDlFHXwEQA==}
+    engines: {node: '>=22.12.0'}
+
+  '@netlify/types@4.1.0':
+    resolution: {integrity: sha512-7ZEBvOy3HeOLXfEyFRv22+OZEWXH6AzPckPt6W9chKDKIchOlwgDwdWDbP+SwomRMa6tuu8b1y+mrKCf1C34/Q==}
     engines: {node: '>=22.12.0'}
 
   '@oxc-parser/binding-android-arm-eabi@0.162.0':
@@ -2714,10 +2710,6 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@netlify/cache@4.2.2':
-    dependencies:
-      '@netlify/runtime-utils': 3.1.0
-
   '@netlify/cache@4.2.5':
     dependencies:
       '@netlify/runtime-utils': 3.2.1
@@ -2726,16 +2718,16 @@ snapshots:
     dependencies:
       '@netlify/types': 3.3.1
 
-  '@netlify/functions@6.2.0':
+  '@netlify/functions@7.1.1':
     dependencies:
-      '@netlify/cache': 4.2.2
-      '@netlify/types': 3.3.1
-
-  '@netlify/runtime-utils@3.1.0': {}
+      '@netlify/cache': 4.2.5
+      '@netlify/types': 4.1.0
 
   '@netlify/runtime-utils@3.2.1': {}
 
   '@netlify/types@3.3.1': {}
+
+  '@netlify/types@4.1.0': {}
 
   '@oxc-parser/binding-android-arm-eabi@0.162.0':
     optional: true
