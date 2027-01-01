@@ -196,7 +196,7 @@ importers:
         version: 26.6.12
       evlog:
         specifier: 2.42.0
-        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
+        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@5.0.7)(nitro@3.0.26123000)
       forges:
         specifier: 0.4.4
         version: 0.4.4
@@ -229,7 +229,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.42.0
-        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
+        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@5.0.7)(nitro@3.0.26123000)
     devDependencies:
       cf:
         specifier: 1.4.0
@@ -245,7 +245,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.42.0
-        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
+        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@5.0.7)(nitro@3.0.26123000)
       srvx:
         specifier: 1.0.8
         version: 1.0.8
@@ -268,8 +268,8 @@ importers:
         specifier: ^0.1.0-alpha.5
         version: link:../../packages/server
       hono:
-        specifier: 4.13.28
-        version: 4.13.28
+        specifier: 5.0.7
+        version: 5.0.7
       srvx:
         specifier: 1.0.8
         version: 1.0.8
@@ -284,7 +284,7 @@ importers:
         version: 4.0.4
       evlog:
         specifier: 2.42.0
-        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
+        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@5.0.7)(nitro@3.0.26123000)
 
   demos/netlify-server:
     dependencies:
@@ -296,7 +296,7 @@ importers:
         version: 4.2.5
       evlog:
         specifier: 2.42.0
-        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
+        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@5.0.7)(nitro@3.0.26123000)
 
   demos/netlify-serverless:
     dependencies:
@@ -311,7 +311,7 @@ importers:
         version: 6.2.0
       evlog:
         specifier: 2.42.0
-        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
+        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@5.0.7)(nitro@3.0.26123000)
 
   demos/nitro:
     dependencies:
@@ -338,7 +338,7 @@ importers:
         version: link:../../packages/server
       evlog:
         specifier: 2.42.0
-        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000)
+        version: 2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@5.0.7)(nitro@3.0.26123000)
 
   packages/client:
     dependencies:
@@ -1885,9 +1885,9 @@ packages:
       ocache:
         optional: true
 
-  hono@4.13.28:
-    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
-    engines: {node: '>=16.9.0'}
+  hono@5.0.7:
+    resolution: {integrity: sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ==}
+    engines: {node: '>=22.12.0'}
 
   hookable@6.1.2:
     resolution: {integrity: sha512-+abwxtiEA52GCVIsQqut3S/uKTbUwYIp4Pe/vv+6py5XiXBCqMZHg6pA6Y5qhgLSEys0/cYuPbO0z1QFj5ZCmg==}
@@ -3266,18 +3266,18 @@ snapshots:
 
   eventsource-parser@4.1.5: {}
 
-  evlog@2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000):
+  evlog@2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@5.0.7)(nitro@3.0.26123000):
     optionalDependencies:
       fastify: 5.12.10
       h3: 2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3)
-      hono: 4.13.28
+      hono: 5.0.7
       nitro: 3.0.26123000
 
-  evlog@2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000):
+  evlog@2.42.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3))(hono@5.0.7)(nitro@3.0.26123000):
     optionalDependencies:
       fastify: 5.12.10
       h3: 2.1.2(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.3)
-      hono: 4.13.28
+      hono: 5.0.7
       nitro: 3.0.26123000
 
   fast-decode-uri-component@1.0.1: {}
@@ -3378,7 +3378,7 @@ snapshots:
       crossws: 0.4.17(srvx@1.0.8)
       ocache: 0.3.3
 
-  hono@4.13.28: {}
+  hono@5.0.7: {}
 
   hookable@6.1.2: {}
 
