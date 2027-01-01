@@ -344,7 +344,7 @@ importers:
     dependencies:
       eventsource-parser:
         specifier: ^4.1.4
-        version: 4.1.4
+        version: 4.1.5
       valibot:
         specifier: ^1.6.0
         version: 1.6.0(typescript@7.1.2)
@@ -1739,8 +1739,8 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  eventsource-parser@4.1.4:
-    resolution: {integrity: sha512-oBat9MkUJyVGLgg5EKCanCi0biP4cLLVkTHJz5hkvbjNeaYsGrg7avIlq1s0HzK8CvQgmWIjUzD5rG6JvleTIQ==}
+  eventsource-parser@4.1.5:
+    resolution: {integrity: sha512-W8eS0vvOGqLnx/n2a5FSwmKeoktn5WXooTRAm4jH6pgEupDyWTR+ganTV4PeKVexNP5WSLyNDmDycvbyYUM4vg==}
     engines: {node: '>=22.12'}
 
   evlog@2.41.0:
@@ -3264,7 +3264,7 @@ snapshots:
       '@esbuild/win32-ia32': 0.28.2
       '@esbuild/win32-x64': 0.28.2
 
-  eventsource-parser@4.1.4: {}
+  eventsource-parser@4.1.5: {}
 
   evlog@2.41.0(fastify@5.12.10)(h3@2.1.2(crossws@0.4.17(srvx@1.0.11))(ocache@0.3.3))(hono@4.13.28)(nitro@3.0.26123000):
     optionalDependencies:
