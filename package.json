@@ -25,7 +25,7 @@
     "evlog": "2.42.0",
     "forges": "0.4.4",
     "knip": "6.59.0",
-    "oxfmt": "0.80.0",
+    "oxfmt": "0.85.0",
     "oxlint": "1.100.0",
     "oxlint-tsgolint": "7.1.2000",
     "typescript": "7.1.2",
